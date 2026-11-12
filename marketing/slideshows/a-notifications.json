@@ -1,0 +1,33 @@
+{
+  "id": "a-notifications",
+  "hook_family": "notifications",
+  "caption": "dan please relax",
+  "hashtags": ["gymtok", "gymbuddy", "gymhumor", "fitnessaccountability"],
+  "slides": [
+    {
+      "type": "text",
+      "text": "My friends can see every day I skip the gym.",
+      "bg": {"prompt": "A phone lying face down on a gym floor mat next to a water bottle and car keys, regular commercial gym, overhead lights."}
+    },
+    {
+      "type": "notifications",
+      "text": "and the app reminds me all day:",
+      "notifications": [
+        {"title": "🌅 Yesterday's Champion", "body": "Dan owned yesterday: +42 FP earned · 65 min trained. 3 of 5 logged. Your move.", "when": "6:02 AM"},
+        {"title": "Someone is watching", "body": "Dan is watching. Log today 👀", "when": "12:15 PM"},
+        {"title": "", "body": "3 teammates trained today. You?", "when": "5:40 PM"}
+      ],
+      "bg": {"prompt": "A messy bedside table in the morning with a phone charger cable, a glass of water and an unmade bed edge, soft window light."}
+    },
+    {
+      "type": "screenshot",
+      "text": "this is the grid.\nnowhere to hide.",
+      "image": "store-screenshots/02-progress-1320x2868.png",
+      "crop_top": 0.17
+    },
+    {
+      "type": "outro",
+      "text": "it's called AccountaBuild.\nmake your friends download it."
+    }
+  ]
+}

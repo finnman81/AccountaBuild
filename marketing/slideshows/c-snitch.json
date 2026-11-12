@@ -1,0 +1,38 @@
+{
+  "id": "c-snitch",
+  "hook_family": "nobody left behind",
+  "caption": "send this to the friend who went quiet",
+  "hashtags": ["gymbuddy", "gymtok", "gymhumor", "fitnessaccountability"],
+  "slides": [
+    {
+      "type": "text",
+      "text": "My gym app snitches on my friends when they skip.",
+      "bg": {"prompt": "A pair of gym shoes left by a front door next to an untouched gym bag, hallway of a normal apartment, daylight."}
+    },
+    {
+      "type": "notifications",
+      "text": "Skip 4 days and your whole group gets this:",
+      "notifications": [
+        {"title": "👋 Check on Mike", "body": "Mike hasn't logged in 4 days. Shoot them a text. Nobody left behind.", "when": "now"}
+      ],
+      "bg": {"prompt": "A couch with a game controller and a takeout bag on it, living room of a normal apartment, evening lamp light."}
+    },
+    {
+      "type": "text",
+      "text": "So somebody texts Mike.",
+      "bg": {"prompt": "A hand-free shot of a phone lying on a kitchen counter next to a protein shaker, normal apartment kitchen, daylight."}
+    },
+    {
+      "type": "notifications",
+      "text": "And when Mike shows up again:",
+      "notifications": [
+        {"title": "🤝 Mike is back on track", "body": "You reached out and it worked. Brought One Back badge earned.", "when": "now"}
+      ],
+      "bg": {"prompt": "A loaded barbell on the floor of a regular commercial gym, chalk bucket nearby, overhead lights, nobody there."}
+    },
+    {
+      "type": "outro",
+      "text": "nobody left behind.\nit's called AccountaBuild."
+    }
+  ]
+}

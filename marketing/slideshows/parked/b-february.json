@@ -1,0 +1,34 @@
+{
+  "id": "b-february",
+  "hook_family": "february",
+  "caption": "january me would be disappointed",
+  "hashtags": ["gymtok", "newyearsresolution", "fitnessaccountability", "gymmotivation"],
+  "slides": [
+    {
+      "type": "text",
+      "text": "Everyone's dangerous for two weeks in January.",
+      "bg": {"prompt": "A packed-looking but empty gym floor in January morning light, every machine wiped and ready, cold blue light, motion blur suggestion of a busy room."}
+    },
+    {
+      "type": "text",
+      "text": "By February the group chat is dead.",
+      "bg": {"prompt": "The same gym in February, completely empty, a single overhead light on, dust in the air, cold blue light, lonely mood."}
+    },
+    {
+      "type": "text",
+      "text": "Motivation fades.\nAccountability doesn't.",
+      "bg": {"prompt": "Close-up of chalked hands gripping a barbell in a dark gym, cold blue rim light, no face visible."}
+    },
+    {
+      "type": "screenshot",
+      "text": "Every Monday, your week gets scored. Your friends see it.",
+      "image": "store-screenshots/04-week-review-1320x2868.png",
+      "crop_top": 0.17
+    },
+    {
+      "type": "cta",
+      "text": "Bring your people.",
+      "small": "Free on the App Store"
+    }
+  ]
+}

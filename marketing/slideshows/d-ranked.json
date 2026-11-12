@@ -1,0 +1,36 @@
+{
+  "id": "d-ranked",
+  "hook_family": "competition",
+  "caption": "hardstuck silver but at least i'm not iron",
+  "hashtags": ["gymtok", "gymhumor", "ranked", "gymbuddy"],
+  "slides": [
+    {
+      "type": "text",
+      "text": "My friends and I made the gym ranked.",
+      "bg": {"prompt": "A gaming desk with a keyboard and headset, and a pair of dumbbells on the floor beside the chair, normal bedroom, evening light."}
+    },
+    {
+      "type": "ranks",
+      "text": "Iron to Challenger.",
+      "text_after": "Show up, you climb.\nSkip a week, you drop."
+    },
+    {
+      "type": "text",
+      "emblem": "silver",
+      "text": "I'm hardstuck Silver."
+    },
+    {
+      "type": "notifications",
+      "text": "Meanwhile, in the group:",
+      "notifications": [
+        {"title": "⬆️ Sarah reached Diamond!", "body": "", "when": "now"},
+        {"title": "⬇ Rank slipped", "body": "You dropped to Silver II. Log this week to climb back.", "when": "Mon 8:00 AM"}
+      ],
+      "bg": {"prompt": "A gym locker left half open with a towel hanging out, regular commercial gym locker room, overhead lights, nobody there."}
+    },
+    {
+      "type": "outro",
+      "text": "it's called AccountaBuild.\nsomebody has to be Iron."
+    }
+  ]
+}
