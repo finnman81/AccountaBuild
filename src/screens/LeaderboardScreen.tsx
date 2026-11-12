@@ -230,7 +230,7 @@ export default function LeaderboardScreen({ route }: Props) {
                       </AppText>
                       <AppText variant="rowSubtitle" color="muted">
                         {r.hibernating
-                          ? 'Hibernating · score held'
+                          ? r.resting ? 'Resting · back with one log' : 'Hibernating · score held'
                           : `${r.tier ? `${r.tier}${r.division ? ` ${ROMAN[r.division]}` : ''}` : 'Unranked'}${r.streakDays > 0 ? ` · ${r.streakDays}d` : ''}`}
                       </AppText>
                     </View>

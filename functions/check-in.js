@@ -22,10 +22,18 @@ const core = require('./mmr-core');
 const { sendExpoPushes, isExpoToken, prefEnabled } = require('./push-helper');
 const { isShielded } = require('./notif-logic');
 const { rebuildBadgesPublic } = require('./badges');
+const { applyHibernation, clearHibernation, MAX_WEEKS } = require('./hibernation');
 
 const TZ = core.DEFAULT_TZ;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const QUIET_DAYS = 7;
+// AUTO-REST: this many days without a log in ANY group and the server rests
+// the member (a hibernation it sets for them): penalties stop, they leave the
+// Today rail and sink to the bottom of the board. One log brings them back.
+const REST_DAYS = 14;
+// Past this the "your spot is saved" push would be about an absence they have
+// long forgotten. Rest them silently.
+const REST_PUSH_MAX_DAYS = 30;
 // Gone longer than this when the feature first runs = already left, not
 // slipping. Don't open with a pop-up about someone who quit in July.
 const MAX_QUIET_DAYS = 21;
@@ -153,6 +161,80 @@ async function findQuietMembers(db, now = new Date(), { apply = true } = {}) {
   return { report, pushes: pushes.length, sent: sent.sent ?? 0 };
 }
 
+/**
+ * DAILY: rest every member with no log in REST_DAYS, across all their groups.
+ * Never removes anyone. Skips members already shielded (vacation, hibernation,
+ * grace week) and members who joined less than REST_DAYS ago.
+ */
+async function restQuietMembers(db, now = new Date(), { apply = true } = {}) {
+  const today = core.yyyyMmDdInTz(now, TZ);
+  const weekId = core.isoWeekIdInTz(now, TZ);
+  const lookback = ymdMinus(now, LOOKBACK_DAYS);
+  const users = await db.collection('users').get();
+  const report = [];
+  const pushes = [];
+
+  for (const u of users.docs) {
+    const uid = u.id;
+    const data = u.data() || {};
+    try {
+      if (await isShielded(db, uid, data, weekId)) continue;
+      const groups = await db.collection('users').doc(uid).collection('groups').get();
+      const gids = groups.docs.map((g) => g.id).filter((gid) => !SKIP_GROUPS.has(gid));
+      if (!gids.length) continue;
+
+      let last = null;
+      for (const gid of gids) {
+        const d = await lastLogYmd(db, gid, uid, lookback);
+        if (d && (!last || d > last)) last = d;
+      }
+      let days;
+      if (last) {
+        days = daysBetween(last, today);
+      } else {
+        // No log in the lookback. A new member gets REST_DAYS from joining first.
+        const joined = groups.docs
+          .map((g) => g.get('joinedAt'))
+          .filter((t) => t && typeof t.toDate === 'function')
+          .map((t) => t.toDate().getTime());
+        days = joined.length ? Math.floor((now.getTime() - Math.max(...joined)) / DAY_MS) : LOOKBACK_DAYS;
+      }
+      if (days < REST_DAYS) continue;
+
+      report.push({ uid, name: data.displayName || null, last, days, groups: gids.length });
+      if (!apply) continue;
+
+      await applyHibernation(db, { uid, weeks: MAX_WEEKS, reason: 'auto-rest', setBy: 'system', auto: true });
+      // The "check on X" pop-up has run its course.
+      for (const gid of gids) {
+        await db.collection('groups').doc(gid).collection('announcements').doc(`checkin-${uid}`).delete().catch(() => {});
+      }
+      if (days <= REST_PUSH_MAX_DAYS && isExpoToken(data.expoPushToken) && prefEnabled(data, 'milestones')) {
+        pushes.push({
+          uid,
+          token: data.expoPushToken,
+          title: 'Your spot is saved',
+          body: 'You have been out a while, so your score is on hold. No penalties while you rest. Log once and you are back in.',
+          data: { type: 'rest', screen: 'Today' },
+        });
+      }
+    } catch (e) {
+      console.warn('[rest] failed for', uid, e);
+    }
+  }
+  const sent = apply && pushes.length ? await sendExpoPushes(db, pushes) : { sent: 0 };
+  return { report, sent: sent.sent ?? 0 };
+}
+
+/** ON LOG: a resting member logged. End the rest; this week is their free landing week. */
+async function wakeRestingOnLog(db, uid) {
+  const snap = await db.collection('users').doc(uid).get();
+  const hib = snap.exists ? snap.get('hibernation') : null;
+  if (!hib || hib.auto !== true || hib.awake) return false;
+  await clearHibernation(db, uid);
+  return true;
+}
+
 async function postChat(db, gid, text) {
   await db.collection('groups').doc(gid).collection('messages').add({
     uid: 'system', system: true, senderName: 'AccountaBuild', text, createdAt: FieldValue.serverTimestamp(),
@@ -264,5 +346,6 @@ async function recordReachOut(db, { gid, uid, by }) {
 
 module.exports = {
   findQuietMembers, trackComeback, recordReachOut, announcementFor,
+  restQuietMembers, wakeRestingOnLog, postChat, firstName, REST_DAYS,
   QUIET_DAYS, RETURN_LOG_DAYS, RETURN_WINDOW_DAYS, COMEBACK_FP,
 };

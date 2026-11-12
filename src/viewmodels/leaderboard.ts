@@ -28,6 +28,8 @@ export type LeaderboardRow = {
   onVacation: boolean;
   /** Away for weeks (deployment/injury/trip): 😴 badge, sorted to the bottom. */
   hibernating: boolean;
+  /** Hibernating because the server rested them (14 quiet days), not by choice. */
+  resting: boolean;
 };
 
 export type LeaderboardData = {
@@ -102,6 +104,7 @@ export function buildLeaderboard(params: {
               params.currentWeekId >= p.vacationFromWeekId &&
               params.currentWeekId <= p.vacationUntilWeekId)),
         hibernating: !!params.currentWeekId && isHibernating(p as any, params.currentWeekId),
+        resting: p?.restingPublic === true && !!params.currentWeekId && isHibernating(p as any, params.currentWeekId),
       };
     });
 

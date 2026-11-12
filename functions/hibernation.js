@@ -35,7 +35,7 @@ function weekIdPlus(weekId, n) {
 }
 
 /** Shared by the callable and the admin script. */
-async function applyHibernation(db, { uid, weeks, reason, setBy }) {
+async function applyHibernation(db, { uid, weeks, reason, setBy, auto = false }) {
   const n = Math.round(Number(weeks));
   if (!Number.isFinite(n) || n < MIN_WEEKS || n > MAX_WEEKS) {
     throw new Error(`weeks must be ${MIN_WEEKS}-${MAX_WEEKS}`);
@@ -50,6 +50,9 @@ async function applyHibernation(db, { uid, weeks, reason, setBy }) {
     reason: reason ? String(reason).slice(0, 80) : null,
     setBy: setBy || uid,
     setAt: admin.firestore.FieldValue.serverTimestamp(),
+    // AUTO-REST (check-in.js): set by the server for a member gone quiet. It
+    // renews itself instead of waking, and the member's next log ends it.
+    ...(auto ? { auto: true } : {}),
   };
   // update(), not set(merge): a merge deep-merges the map, so a stale
   // awake:true from the last wake survived and the auto-wake skipped them.
@@ -57,7 +60,7 @@ async function applyHibernation(db, { uid, weeks, reason, setBy }) {
   // Public mirror drives the 😴 badge, the pod avatar, and every denominator
   // that should skip a sleeping member.
   await db.doc(`publicUsers/${uid}`).set(
-    { hibernatingUntilWeekId: untilWeekId, hibernatingFromWeekId: fromWeekId },
+    { hibernatingUntilWeekId: untilWeekId, hibernatingFromWeekId: fromWeekId, restingPublic: auto === true },
     { merge: true },
   );
   return hibernation;
@@ -79,7 +82,7 @@ async function clearHibernation(db, uid, { keepGrace = true } = {}) {
   const untilWeekId = legacy ? null : hib.untilWeekId < weekId ? hib.untilWeekId : prevWeekId;
   if (!keepGrace || legacy) {
     await db.doc(`users/${uid}`).set({ hibernation: admin.firestore.FieldValue.delete() }, { merge: true });
-    await db.doc(`publicUsers/${uid}`).set({ hibernatingUntilWeekId: null, hibernatingFromWeekId: null }, { merge: true });
+    await db.doc(`publicUsers/${uid}`).set({ hibernatingUntilWeekId: null, hibernatingFromWeekId: null, restingPublic: false }, { merge: true });
     return;
   }
   await db.doc(`users/${uid}`).set(
@@ -89,7 +92,7 @@ async function clearHibernation(db, uid, { keepGrace = true } = {}) {
   // Past-range mirror stays: isHibernating() is range-based so it reads
   // "awake" now, and the daily streak keeps skipping the slept weeks.
   await db.doc(`publicUsers/${uid}`).set(
-    { hibernatingUntilWeekId: untilWeekId, hibernatingFromWeekId: hib.fromWeekId },
+    { hibernatingUntilWeekId: untilWeekId, hibernatingFromWeekId: hib.fromWeekId, restingPublic: false },
     { merge: true },
   );
 }
@@ -149,6 +152,13 @@ async function wakeExpiredHibernations(db, publishCelebration) {
     try {
       const data = u.data();
       if (!data.hibernation || data.hibernation.awake || data.hibernation.untilWeekId === 'x') continue;
+      if (data.hibernation.auto === true) {
+        // Auto-rest never wakes on a timer: only a log ends it. Push the range out.
+        const untilWeekId = weekIdPlus(weekId, MAX_WEEKS - 1);
+        await u.ref.update({ 'hibernation.untilWeekId': untilWeekId, 'hibernation.graceWeekId': weekIdPlus(untilWeekId, 1) });
+        await db.doc(`publicUsers/${u.id}`).set({ hibernatingUntilWeekId: untilWeekId }, { merge: true });
+        continue;
+      }
       await clearHibernation(db, u.id);
       woke.push(u.id);
       if (publishCelebration) {

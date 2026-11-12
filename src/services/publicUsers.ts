@@ -54,6 +54,8 @@ export type PublicUser = {
   /** Hibernation range mirror (server-written) — drives the pod + 😴 badge. */
   hibernatingFromWeekId?: string | null;
   hibernatingUntilWeekId?: string | null;
+  /** The server rested this member after 14 quiet days (a hibernation it set; one log ends it). */
+  restingPublic?: boolean;
   /** Compact earned-badge mirror (newest first) for teammate profiles. */
   badgesPublic?: Array<{ id: string; type: string; label: string; seasonId?: string }>;
 };
@@ -198,6 +200,7 @@ export function subscribePublicUsers(uids: string[], onChange: (map: Record<stri
           vacationUntilWeekId: typeof data?.vacationUntilWeekId === 'string' ? data.vacationUntilWeekId : null,
           hibernatingFromWeekId: typeof data?.hibernatingFromWeekId === 'string' ? data.hibernatingFromWeekId : null,
           hibernatingUntilWeekId: typeof data?.hibernatingUntilWeekId === 'string' ? data.hibernatingUntilWeekId : null,
+          restingPublic: data?.restingPublic === true,
           badgesPublic: Array.isArray(data?.badgesPublic) ? data.badgesPublic : undefined,
         };
       }

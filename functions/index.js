@@ -1042,6 +1042,8 @@ exports.checkInScheduled = onSchedule(
   async () => {
     const r = await checkIn.findQuietMembers(db, new Date());
     console.log(`[checkIn] flagged ${r.report.length}, pushes ${r.sent}`, JSON.stringify(r.report));
+    const rest = await checkIn.restQuietMembers(db, new Date());
+    console.log(`[rest] rested ${rest.report.length}, pushes ${rest.sent}`, JSON.stringify(rest.report));
   },
 );
 
@@ -1051,13 +1053,20 @@ exports.checkInOnLog = onDocumentCreated('groups/{groupId}/logs/{logId}', async 
   if (!uid || log.backfilled === true) return;
   const now = new Date();
   try {
-    await checkIn.trackComeback(db, {
+    const woke = await checkIn.wakeRestingOnLog(db, uid);
+    const came = await checkIn.trackComeback(db, {
       gid: event.params.groupId,
       uid,
       date: String(log.date || ''),
       now,
       computeWeek: (u) => computeUserWeek(db, { uid: u, weekId: core.isoWeekIdInTz(now, TZ), apply: true, now }),
     });
+    // Rested with no open check-in (gone before the feature, or past its
+    // window): the comeback flow stayed silent, so say it here.
+    if (woke && !came) {
+      const pub = await db.collection('publicUsers').doc(uid).get();
+      await checkIn.postChat(db, event.params.groupId, `👊 ${checkIn.firstName(pub.exists && pub.get('displayName'))} is back.`);
+    }
   } catch (e) {
     console.error('[checkInOnLog] failed', e);
   }
