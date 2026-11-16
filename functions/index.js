@@ -768,6 +768,16 @@ exports.challengeLifecycle = onSchedule(
     } catch (e) {
       console.error('[challengeLifecycle] contest launch push failed', e);
     }
+    // Recruit contest halfway push (once, two weeks in).
+    try {
+      const items = await require('./contest').midPushItems(db, now);
+      if (items.length) {
+        const r = await sendExpoPushes(db, items);
+        console.log(`[challengeLifecycle] contest halfway push sent ${r.sent}`);
+      }
+    } catch (e) {
+      console.error('[challengeLifecycle] contest halfway push failed', e);
+    }
   },
 );
 

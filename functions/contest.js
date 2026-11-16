@@ -151,4 +151,42 @@ async function launchPushItems(db, now = new Date(), { apply = true } = {}) {
   return items;
 }
 
-module.exports = { recordReferral, tallyContest, activeContest, launchPushItems };
+/**
+ * Halfway push: once, the first run on or after startYmd + MID_DAYS (the same
+ * Monday 9 AM job, two weeks in). Says who leads and how long is left. Push
+ * only; the card on Today holds the standings. Stamped so it never repeats.
+ */
+const MID_DAYS = 14;
+async function midPushItems(db, now = new Date(), { apply = true } = {}) {
+  const { isExpoToken, prefEnabled } = require('./push-helper');
+  const c = await activeContest(db);
+  if (!c || c.status !== 'live' || c.midPushedAt) return [];
+  const today = core.yyyyMmDdInTz(now, TZ);
+  if (today < addDaysYmd(c.startYmd, MID_DAYS) || today > c.endYmd) return [];
+  const left = Math.round((Date.parse(`${c.endYmd}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / DAY_MS);
+  const leftText = left === 0 ? 'Last day' : `${left} ${left === 1 ? 'day' : 'days'} left`;
+  const prize = (c.prizes && c.prizes.first) || 'the prize';
+
+  const st = await db.collection(`contests/${c.id}/standings`).get();
+  const rows = st.docs.map((d) => d.data()).filter((s) => Number(s.qualified) > 0);
+  const best = rows.reduce((m, s) => Math.max(m, Number(s.qualified)), 0);
+  const leaders = rows.filter((s) => Number(s.qualified) === best);
+  const title = `${c.name || 'Recruit Challenge'}: ${leftText.toLowerCase()} 🏆`;
+  let body;
+  if (!leaders.length) body = `Nobody has a recruit yet. The first one takes the lead for ${prize}. Your link is on Today.`;
+  else if (leaders.length === 1) body = `${firstName(leaders[0].name)} leads with ${best}. Still time to catch up for ${prize}. Your link is on Today.`;
+  else body = `${leaders.length} people are tied at ${best}. One more recruit takes the lead for ${prize}. Your link is on Today.`;
+
+  const users = await db.collection('users').get();
+  const items = [];
+  for (const u of users.docs) {
+    const d = u.data() || {};
+    if (!isExpoToken(d.expoPushToken) || !prefEnabled(d, 'milestones')) continue;
+    if (Array.isArray(c.excludedUids) && c.excludedUids.includes(u.id)) continue;
+    items.push({ uid: u.id, token: d.expoPushToken, title, body, data: { type: 'contest', screen: 'Today' } });
+  }
+  if (apply) await db.doc(`contests/${c.id}`).set({ midPushedAt: FieldValue.serverTimestamp() }, { merge: true });
+  return items;
+}
+
+module.exports = { recordReferral, tallyContest, activeContest, launchPushItems, midPushItems };
