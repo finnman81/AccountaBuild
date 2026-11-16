@@ -25,6 +25,8 @@ export default function ContestCard({ uid, groupName, joinCode }: { uid: string;
   const [top, setTop] = useState<Standing[]>([]);
   const [mine, setMine] = useState<Standing | null>(null);
   const [copied, setCopied] = useState(false);
+  // Closed by default: the full card pushed everything else off Today.
+  const [open, setOpen] = useState(false);
 
   useEffect(() => subscribeActiveContest(setContest), []);
   useEffect(() => (contest ? subscribeContestTop(contest.id, 5, setTop) : undefined), [contest?.id]);
@@ -54,12 +56,34 @@ export default function ContestCard({ uid, groupName, joinCode }: { uid: string;
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.head}>
-        <Icon source="trophy-outline" size={20} color={colors.rankGold} />
-        <Text style={styles.title}>{contest.name}</Text>
-        <Text style={styles.status}>{status}</Text>
-      </View>
-      {contest.prizes?.first ? <Text style={styles.prize}>Top recruiter wins {contest.prizes.first}!</Text> : null}
+      <TouchableOpacity
+        onPress={() => setOpen((v) => !v)}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={open ? 'Hide contest details' : 'Show contest details'}
+      >
+        <View style={styles.head}>
+          <Icon source="trophy-outline" size={20} color={colors.rankGold} />
+          <Text style={styles.title} numberOfLines={1}>{contest.name}</Text>
+          <Text style={styles.status}>{status}</Text>
+          <Icon source={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.textMuted} />
+        </View>
+        {contest.prizes?.first ? <Text style={styles.prize}>Top recruiter wins {contest.prizes.first}!</Text> : null}
+      </TouchableOpacity>
+
+      {!open ? (
+        <View style={styles.shut}>
+          <Text style={styles.shutCount}>
+            {`${mine?.qualified ?? 0} ${(mine?.qualified ?? 0) === 1 ? 'recruit' : 'recruits'}${mine?.pending ? ` · ${mine.pending} pending` : ''}`}
+          </Text>
+          {running && joinCode ? (
+            <TouchableOpacity onPress={() => void share()} style={styles.btn} activeOpacity={0.85} accessibilityRole="button">
+              <Text style={styles.btnText}>Share invite</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : (
+      <>
       {contest.prizes?.drawing ? <Text style={styles.prizeSub}>Bring in 1 or more and you're in the drawing for {contest.prizes.drawing}.</Text> : null}
 
       {running && joinCode ? (
@@ -115,12 +139,16 @@ export default function ContestCard({ uid, groupName, joinCode }: { uid: string;
         ) : null}
       </View>
       <Text style={styles.apple}>Apple is not a sponsor of, and is not involved in, this contest.</Text>
+      </>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(233,181,66,0.45)', padding: 16, marginBottom: 16 },
+  wrap: { backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: 'rgba(233,181,66,0.45)', padding: 16, marginTop: 12, marginBottom: 16 },
+  shut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 12 },
+  shutCount: { color: colors.rankGold, fontSize: 14, fontWeight: '800', flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { color: colors.textPrimary, fontSize: 16, fontWeight: '800', flex: 1 },
   status: { color: colors.rankGold, fontSize: 12, fontWeight: '700' },
