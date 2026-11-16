@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import { Linking, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Icon } from 'react-native-paper';
@@ -25,8 +26,21 @@ export default function ContestCard({ uid, groupName, joinCode }: { uid: string;
   const [top, setTop] = useState<Standing[]>([]);
   const [mine, setMine] = useState<Standing | null>(null);
   const [copied, setCopied] = useState(false);
-  // Closed by default: the full card pushed everything else off Today.
+  // Closed by default: the full card pushed everything else off Today. The
+  // first time a phone shows a contest it opens in full, once, so nobody
+  // misses the link, the rules and how a recruit counts.
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!contest?.id) return;
+    const key = `contestCardSeen:${contest.id}`;
+    AsyncStorage.getItem(key)
+      .then((v) => {
+        if (v) return;
+        setOpen(true);
+        void AsyncStorage.setItem(key, '1').catch(() => {});
+      })
+      .catch(() => {});
+  }, [contest?.id]);
 
   useEffect(() => subscribeActiveContest(setContest), []);
   useEffect(() => (contest ? subscribeContestTop(contest.id, 5, setTop) : undefined), [contest?.id]);
