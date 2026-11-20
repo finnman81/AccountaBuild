@@ -45,6 +45,7 @@ const WORKOUT_LABELS: Record<string, string> = {
   elliptical: 'Elliptical',
   stairMaster: 'Stairs',
   tennis: 'Tennis',
+  volleyball: 'Volleyball',
 };
 
 function weekLabel(weekId: string) {

@@ -58,6 +58,7 @@ const WORKOUTS: Array<{ value: WorkoutType; label: string }> = [
   { value: 'elliptical', label: 'Elliptical' },
   { value: 'stairMaster', label: 'Stairs' },
   { value: 'tennis', label: 'Tennis' },
+  { value: 'volleyball', label: 'Volleyball' },
   { value: 'manualLabor', label: 'Manual labor' },
 ];
 

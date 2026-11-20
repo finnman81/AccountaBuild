@@ -40,6 +40,7 @@ export type WorkoutType =
   | 'pilates'
   | 'taiChi'
   | 'tennis'
+  | 'volleyball'
   | 'manualLabor'
   | 'walking'
   /** Anything the app can't classify — incl. Apple Health 'Other'/custom-named

@@ -40,6 +40,7 @@ const workoutTypes: { label: string; value: WorkoutType }[] = [
   { label: 'Pilates', value: 'pilates' },
   { label: 'Tai Chi', value: 'taiChi' },
   { label: 'Tennis', value: 'tennis' },
+  { label: 'Volleyball', value: 'volleyball' },
   { label: 'Walking', value: 'walking' },
   { label: 'Manual Labor', value: 'manualLabor' },
 ];

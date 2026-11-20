@@ -34,6 +34,7 @@ const WORKOUT_MAP: Array<[number | undefined, string]> = [
   [EX.STAIR_CLIMBING, 'stairMaster'], [EX.STAIR_CLIMBING_MACHINE, 'stairMaster'],
   [EX.HIGH_INTENSITY_INTERVAL_TRAINING, 'hiit'],
   [EX.BOXING, 'boxing'],
+  [EX.VOLLEYBALL, 'volleyball'],
   [EX.TENNIS, 'tennis'], // undefined if the lib lacks it — mapExerciseType skips null codes
 ];
 function mapExerciseType(t: number | undefined): string {

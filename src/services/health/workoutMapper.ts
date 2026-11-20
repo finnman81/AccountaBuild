@@ -81,6 +81,7 @@ const HK_TO_WORKOUT: Record<number, WorkoutType> = {
   [HK.PreparationAndRecovery]: 'stretching',
   [HK.Cooldown]: 'stretching',
   [HK.Tennis]: 'tennis',
+  [HK.Volleyball]: 'volleyball',
 };
 
 /**
@@ -242,6 +243,9 @@ export function mapHealthKitWorkoutType(healthKitType: string | number | unknown
   // Tennis (numeric 48 is handled by the table above).
   if (normalized.includes('tennis')) {
     return 'tennis';
+  }
+  if (normalized.includes('volleyball')) {
+    return 'volleyball';
   }
   
   // Manual labor. HealthKit has no activity type for it, so WHOOP (and
