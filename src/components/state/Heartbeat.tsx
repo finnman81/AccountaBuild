@@ -19,6 +19,22 @@ import { isSentryActive } from '../../services/sentry';
  * Also flushes any crash reports queued by a previous session.
  */
 const THROTTLE_MS = 60 * 60 * 1000;
+
+/**
+ * The build installed on the phone. Constants.nativeBuildVersion is null on
+ * SDK 54; expo-application has it, and ships in build 41+ (older builds: null).
+ * The server reads this to decide who can take a silent sync push.
+ */
+function nativeBuildVersion(): string | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const v = require('expo-application').nativeBuildVersion;
+    if (v) return String(v);
+  } catch {
+    /* module not in this build */
+  }
+  return (Constants as any).nativeBuildVersion ?? null;
+}
 const LAST_BEAT_KEY = 'lastHeartbeatAt';
 
 export default function Heartbeat() {
@@ -62,7 +78,7 @@ export default function Heartbeat() {
               // nativeBuildVersion is the build ACTUALLY installed on the
               // device — expoConfig values would just echo the OTA bundle's
               // config and report the same build number for everyone.
-              nativeBuild: (Constants as any).nativeBuildVersion ?? null,
+              nativeBuild: nativeBuildVersion(),
               otaUpdateId: updateId,
               // 'memory' here means this device WILL sign the user out on
               // restart (the Android logout report, 2026-07-18).

@@ -72,7 +72,8 @@
         {
           "icon": "./assets/icon.png",
           "color": "#ffffff",
-          "sounds": []
+          "sounds": [],
+          "enableBackgroundRemoteNotifications": true
         }
       ],
       [

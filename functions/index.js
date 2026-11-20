@@ -1191,3 +1191,16 @@ exports.contestTally = onSchedule(
     console.log('[contestTally]', JSON.stringify(r));
   },
 );
+
+// ---------------------------------------------------------------------------
+// SILENT SYNC PUSHES (sync-wake.js): wake iPhones whose Apple Health sync has
+// been quiet for 3 hours. No banner, no sound. Builds 41+ only.
+// ---------------------------------------------------------------------------
+const syncWake = require('./sync-wake');
+exports.syncWakeScheduled = onSchedule(
+  { schedule: '20 6-22 * * *', timeZone: TZ, timeoutSeconds: 120, memory: '256MiB' },
+  async () => {
+    const r = await syncWake.sendSyncWakes(db, new Date());
+    console.log(`[syncWake] picked ${r.picked.length}, sent ${r.sent}${r.off ? ' (off)' : ''}`);
+  },
+);
