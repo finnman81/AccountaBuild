@@ -41,6 +41,7 @@ const WORKOUT_LABELS: Record<string, string> = {
   boxing: 'Boxing',
   rowing: 'Rowing',
   yoga: 'Yoga',
+  pilates: 'Pilates',
   elliptical: 'Elliptical',
   stairMaster: 'Stairs',
   tennis: 'Tennis',

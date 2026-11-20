@@ -54,6 +54,7 @@ const WORKOUTS: Array<{ value: WorkoutType; label: string }> = [
   { value: 'boxing', label: 'Boxing' },
   { value: 'rowing', label: 'Row' },
   { value: 'yoga', label: 'Yoga' },
+  { value: 'pilates', label: 'Pilates' },
   { value: 'elliptical', label: 'Elliptical' },
   { value: 'stairMaster', label: 'Stairs' },
   { value: 'tennis', label: 'Tennis' },
