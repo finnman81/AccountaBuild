@@ -17,6 +17,7 @@ import AddWeightScreen from '../screens/AddWeightScreen';
 import AddPhotoScreen from '../screens/AddPhotoScreen';
 import EditProfileScreen from '../screens/EditProfileScreen';
 import MMRGoalsScreen from '../screens/MMRGoalsScreen';
+import WeightGoalScreen from '../screens/WeightGoalScreen';
 import LogComposerScreen from '../screens/LogComposerScreen';
 import MemberDetailScreen from '../screens/MemberDetailScreen';
 import MemberProfileScreen from '../screens/MemberProfileScreen';
@@ -162,6 +163,7 @@ export default function AppNavigator() {
               options={{ headerShown: false, presentation: 'modal' }}
             />
             <Stack.Screen name="MMRGoals" component={MMRGoalsScreen} options={{ title: 'Goals', presentation: 'modal' }} />
+            <Stack.Screen name="WeightGoal" component={WeightGoalScreen} options={{ title: 'Weight goal', presentation: 'modal' }} />
             <Stack.Screen
               name="LogComposer"
               component={LogComposerScreen}

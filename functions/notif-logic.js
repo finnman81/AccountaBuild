@@ -357,49 +357,108 @@ async function evaluateVacationPrompt(db, now) {
 module.exports.evaluateVacationPrompt = evaluateVacationPrompt;
 
 /**
- * Goal-deadline nudge: an active weight goal whose target date is behind us
- * and isn't completed. The date only ever set the goal's PACE; nothing fired
- * when it passed, and the goal kept scoring at the original lbs-per-week.
- * One push, then once a week until the goal is re-planned (deadlineNudgedAt
- * on the goal doc). Lands on the Goals editor.
+ * A weight goal that ran out of time.
+ *
+ * The target date used to set a goal's PACE and nothing else: when it went
+ * by, the goal stayed active and kept asking for the original pounds a week
+ * (prod 2026-11-22: 5 of 15 active goals past their date, one for six
+ * months). Now the date ends the goal:
+ *
+ *   - On the evening of its last day the goal becomes status 'ended'. The
+ *     week in flight keeps the goal it started with (goalsSnapshot), so that
+ *     last week still scores and a late finish still pays. From the next week
+ *     an ended goal is not scored.
+ *   - From the day after, the member gets a push with what they got done:
+ *     once, then weekly, MAX_ENDED_NUDGES in all. Today shows a card with a
+ *     one-tap next goal the whole time.
+ *
+ * goalEndStep is pure (tested in testing/unit/goal_ended.test.ts).
+ */
+const MAX_ENDED_NUDGES = 3;
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const LB_PER_KG = 2.20462262;
+
+function goalEndStep(goal, user, today, nowMs) {
+  if (!goal) return null;
+  const end = String(goal.targetEndDate || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(end)) return null;
+  const closing = goal.status === 'active' && end <= today;
+  if (!closing && goal.status !== 'ended') return null;
+  const out = { close: null, push: null };
+  if (closing) {
+    const w = Number(user && user.weightCurrent);
+    out.close = { status: 'ended', endedWeight: Number.isFinite(w) && w > 0 ? w : null, endedNudges: 0 };
+  }
+  if (end >= today) return out.close ? out : null; // last day: close quietly
+  const sent = closing ? 0 : Number(goal.endedNudges) || 0;
+  const last = goal.deadlineNudgedAt && goal.deadlineNudgedAt.toMillis ? goal.deadlineNudgedAt.toMillis() : 0;
+  if (sent < MAX_ENDED_NUDGES && nowMs - last >= WEEK_MS) {
+    out.push = { ...goalEndedCopy(goal, user), nudges: sent + 1 };
+  }
+  return out.close || out.push ? out : null;
+}
+
+function goalEndedCopy(goal, user) {
+  const metric = user && user.units === 'metric';
+  const unit = metric ? 'kg' : 'lb';
+  const show = (lb) => String(Math.round((metric ? lb / LB_PER_KG : lb) * 10) / 10);
+  const from = Number(goal.startWeight);
+  const to = Number(goal.goalWeight);
+  const now = Number(user && user.weightCurrent);
+  let body = 'Set your next goal. It takes three taps.';
+  if (Number.isFinite(from) && Number.isFinite(to) && from !== to) {
+    const isGain = to > from;
+    const total = Math.abs(to - from);
+    const done = Number.isFinite(now) && now > 0 ? Math.max(0, Math.min(total, isGain ? now - from : from - now)) : 0;
+    body =
+      done >= 0.5
+        ? `You ${isGain ? 'gained' : 'lost'} ${show(done)} of ${show(total)} ${unit}. That counts. Set your next goal.`
+        : `${show(from)} → ${show(to)} ${unit} was due ${String(goal.targetEndDate).slice(5).replace('-', '/')}. Set your next goal.`;
+  }
+  return { title: '📅 Your goal ran out of time', body };
+}
+
+/**
+ * Walk every member's weight goals. Returns:
+ *   closes  [{ ref, patch }]            always written by the caller
+ *   items   push payloads               sent if nothing else claims the evening
+ *   stamps  [{ uid, ref, nudges }]      written only for pushes that went out
  */
 async function evaluateGoalDeadline(db, now) {
   const today = core.yyyyMmDdInTz(now, TZ);
-  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  const weekId = core.isoWeekIdInTz(now, TZ);
+  const closes = [];
   const items = [];
   const stamps = [];
   const users = await db.collection('users').get();
   for (const u of users.docs) {
     const data = u.data() || {};
-    if (!isExpoToken(data.expoPushToken)) continue;
-    if (!prefEnabled(data, 'streakReminder')) continue;
     for (const id of ['weightLoss', 'weightGain']) {
       try {
         const gSnap = await db.doc(`users/${u.id}/goals/${id}`).get();
-        const g = gSnap.exists ? gSnap.data() : null;
-        if (!g || g.status !== 'active') continue;
-        const end = String(g.targetEndDate || '');
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || end >= today) continue;
-        const last = g.deadlineNudgedAt && g.deadlineNudgedAt.toMillis ? g.deadlineNudgedAt.toMillis() : 0;
-        if (now.getTime() - last < WEEK_MS) continue;
-        const from = Number(g.startWeight);
-        const to = Number(g.goalWeight);
-        const target = Number.isFinite(from) && Number.isFinite(to) ? `${from} → ${to} lb was due ${end.slice(5).replace('-', '/')}. ` : '';
-        items.push({
-          uid: u.id,
-          token: data.expoPushToken,
-          title: '📅 Your goal date passed',
-          body: `${target}Set a new date or a new target.`,
-          data: { type: 'goalDeadline', screen: 'MMRGoals' },
-        });
-        stamps.push(gSnap.ref);
-        break; // one weight goal is active at a time; one push either way
+        const step = goalEndStep(gSnap.exists ? gSnap.data() : null, data, today, now.getTime());
+        if (!step) continue;
+        if (step.close) closes.push({ ref: gSnap.ref, patch: step.close });
+        // Resting members get the close, not the push: the card waits on Today.
+        if (step.push && isExpoToken(data.expoPushToken) && !isHibernating(data, weekId)) {
+          items.push({
+            uid: u.id,
+            token: data.expoPushToken,
+            title: step.push.title,
+            body: step.push.body,
+            data: { type: 'goalDeadline', screen: 'MMRGoals' },
+          });
+          stamps.push({ uid: u.id, ref: gSnap.ref, nudges: step.push.nudges });
+        }
+        break; // one weight goal is in play at a time
       } catch (e) {
         console.warn('[goalDeadline] eval failed for', u.id, id, e);
       }
     }
   }
-  return { items, stamps };
+  return { closes, items, stamps };
 }
 
 module.exports.evaluateGoalDeadline = evaluateGoalDeadline;
+module.exports.goalEndStep = goalEndStep;
+module.exports.MAX_ENDED_NUDGES = MAX_ENDED_NUDGES;

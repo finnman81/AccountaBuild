@@ -375,9 +375,15 @@ exports.streakRiskReminder = onSchedule(
     const toSend = [...vac.items, ...riskItems, ...signItems, ...deadlineItems];
     const result = toSend.length ? await sendExpoPushes(db, toSend) : { sent: 0 };
     await Promise.all([
+      // Goals past their date close whether or not a push goes out.
+      ...deadline.closes.map((c) =>
+        c.ref.set({ ...c.patch, endedAt: FieldValue.serverTimestamp() }, { merge: true }).catch(() => {}),
+      ),
       ...deadline.stamps
-        .filter((ref) => deadlineUids.has(ref.parent.parent.id))
-        .map((ref) => ref.set({ deadlineNudgedAt: FieldValue.serverTimestamp() }, { merge: true }).catch(() => {})),
+        .filter((st) => deadlineUids.has(st.uid))
+        .map((st) =>
+          st.ref.set({ deadlineNudgedAt: FieldValue.serverTimestamp(), endedNudges: st.nudges }, { merge: true }).catch(() => {}),
+        ),
       ...vac.items.map((i) =>
         db.doc(`users/${i.uid}`).set({ vacationPromptWeekId: vac.weekId }, { merge: true }).catch(() => {}),
       ),
@@ -386,7 +392,7 @@ exports.streakRiskReminder = onSchedule(
       ),
     ]);
     console.log(
-      `[streakRiskReminder] evaluated ${evaluated} users, sent ${result.sent} (${vac.items.length} vacation, ${signItems.length} sign, ${deadlineItems.length} deadline)`,
+      `[streakRiskReminder] evaluated ${evaluated} users, sent ${result.sent} (${vac.items.length} vacation, ${signItems.length} sign, ${deadlineItems.length} deadline, ${deadline.closes.length} goals closed)`,
     );
   },
 );

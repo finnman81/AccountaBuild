@@ -90,8 +90,9 @@ export default function SetupChecklistCard() {
   useEffect(() => {
     if (!user?.uid) return;
     return subscribeMyMmrGoals(user.uid, (goals) => {
-      const active = (g: any) => g?.status === 'active';
-      setHasWeightGoal(active(goals?.weightLoss) || active(goals?.weightGain));
+      // 'ended' counts: the goal-deadline card on Today owns that prompt.
+      const has = (g: any) => g?.status === 'active' || g?.status === 'ended';
+      setHasWeightGoal(has(goals?.weightLoss) || has(goals?.weightGain));
     });
   }, [user?.uid]);
 
@@ -192,7 +193,7 @@ export default function SetupChecklistCard() {
           </View>
           <TouchableOpacity
             style={[styles.btn, styles.btnWeight]}
-            onPress={() => nav.navigate('MMRGoals')}
+            onPress={() => nav.navigate('WeightGoal')}
             activeOpacity={0.85}
           >
             <Text style={styles.btnText}>Set</Text>

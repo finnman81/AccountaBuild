@@ -14,13 +14,14 @@ import EditRow from '../../components/ui/EditRow';
 import PersonalEstimate, { type EstimateStats } from '../../components/onboarding/PersonalEstimate';
 import { updateOnboardingStep } from '../../services/onboarding';
 import { updateMyProfile } from '../../services/profile';
-import { upsertGoal } from '../../services/mmrGoals';
+import { goalChangeTiming, saveWeightGoalPlan, upsertGoal } from '../../services/mmrGoals';
+import WeightGoalForm from '../../components/goals/WeightGoalForm';
+import type { PlanResult } from '../../mmr/weightGoalPlan';
 import { onboardingAnalytics } from '../../services/analytics';
 import { onboardingCopy } from '../../constants/onboardingCopy';
 import { db } from '../../firebase/firebase';
-import { recommendTargets, suggestTargetDate, WORKOUTS_BY_INTENT, type GoalMode } from '../../utils/recommendedTargets';
+import { recommendTargets, WORKOUTS_BY_INTENT, type GoalMode } from '../../utils/recommendedTargets';
 import { colors, spacing, radius } from '../../theme';
-import { endDateForPace, impliedPace, isAggressivePace } from '../../mmr/goalPace';
 
 const todayYmdLocal = () => {
   const d = new Date();
@@ -30,27 +31,6 @@ const todayYmdLocal = () => {
 /** Calorie-logging cadence onboarding assumes; tunable later in Goals. */
 const CALORIE_DAYS_PER_WEEK = 5;
 
-function formatTargetDate(iso: string): string {
-  const d = new Date(`${iso}T00:00:00`);
-  if (Number.isNaN(d.valueOf())) return iso;
-  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-function shiftISO(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00`);
-  d.setDate(d.getDate() + days);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd}`;
-}
-
-function isPast(iso: string): boolean {
-  const d = new Date(`${iso}T00:00:00`);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return d.getTime() <= today.getTime();
-}
 
 /**
  * Category header with an on/off switch. Deliberately the same shape as
@@ -96,10 +76,10 @@ export default function OnboardingRecommendedScreen({ navigation }: Props) {
   const [caloriesOn, setCaloriesOn] = useState(true);
   const [weightOn, setWeightOn] = useState(true);
   const [weighDays, setWeighDays] = useState(3);
-  const [targetDate, setTargetDate] = useState<string | null>(null);
-  const [goalLbs, setGoalLbs] = useState(0);
-  const [isGainGoal, setIsGainGoal] = useState(false);
-  const [targetPace, setTargetPace] = useState<number | null>(null);
+  // Optional goal weight, set right here with the same form the app uses later.
+  const [goalOpen, setGoalOpen] = useState(false);
+  const [goalResult, setGoalResult] = useState<PlanResult>({ plan: null, startError: null, goalError: null });
+  const [goalTried, setGoalTried] = useState(false);
   const [personalized, setPersonalized] = useState(false);
   const [hadExisting, setHadExisting] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -160,17 +140,6 @@ export default function OnboardingRecommendedScreen({ navigation }: Props) {
           else setWeighDays(d.logWeightDaysPerWeek);
         }
 
-        // Suggest a realistic goal target date (existing value wins on re-onboard).
-        const sug = suggestTargetDate({ weightLb: d?.weightCurrent, goalLb: d?.weightGoal, goalMode });
-        const existingDate = typeof d?.weightTargetDate === 'string' ? d.weightTargetDate : null;
-        // Derived from pace and snapped to a Sunday (mmr/goalPace.ts), so the
-        // goal ends when a scored week does.
-        const lbs = Math.abs(Number(d?.weightCurrent) - Number(d?.weightGoal));
-        const snapped = sug && Number.isFinite(lbs) && lbs > 0 ? endDateForPace(todayYmdLocal(), lbs, sug.rateLbPerWeek) : sug?.iso ?? null;
-        setTargetDate(existingDate ?? snapped);
-        setGoalLbs(Number.isFinite(lbs) ? lbs : 0);
-        setIsGainGoal(Number(d?.weightGoal) > Number(d?.weightCurrent));
-        setTargetPace(sug?.rateLbPerWeek ?? null);
       } catch (e) {
         console.error('[Onboarding] recommendation failed:', e);
         if (!cancelled) setCalories('2200');
@@ -202,6 +171,12 @@ export default function OnboardingRecommendedScreen({ navigation }: Props) {
     const cal = Number(calories);
     // Calories only has to be valid if they're actually tracking it.
     if (caloriesOn && (!Number.isFinite(cal) || cal < 800 || cal > 8000)) return;
+    // A goal weight that was started has to be finished or skipped, not lost.
+    const goalPlan = weightOn && goalOpen ? goalResult.plan : null;
+    if (weightOn && goalOpen && !goalPlan) {
+      setGoalTried(true);
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -213,7 +188,7 @@ export default function OnboardingRecommendedScreen({ navigation }: Props) {
         workoutsPerWeek: workoutsOn ? workouts : 0,
         logCaloriesDaysPerWeek: caloriesOn ? CALORIE_DAYS_PER_WEEK : 0,
         logWeightDaysPerWeek: weightOn ? weighDays : 0,
-        ...(weightOn && targetDate ? { weightTargetDate: targetDate } : {}),
+        ...(goalPlan && stats.weightLb == null ? { weightCurrent: goalPlan.startWeight } : {}),
       });
       // CRITICAL: also create the SCORING goal docs (users/{uid}/goals) — the
       // FP engine reads these, not the profile fields. Without them, a user
@@ -231,10 +206,18 @@ export default function OnboardingRecommendedScreen({ navigation }: Props) {
         status: caloriesOn ? 'active' : 'paused',
         targetDaysPerWeek: CALORIE_DAYS_PER_WEEK,
       });
-      // Weight has no goal doc to create here (that needs a goal weight, set
-      // later in Goals), but switching it off must still pause an existing
-      // one, or a re-onboarding user keeps being scored on weight. Same call
-      // MMRGoalsScreen makes when its weight switch is off.
+      // Weight: a goal weight given here starts the goal now. With none, there
+      // is nothing to create (Today's setup card asks later). Switching weight
+      // off must still pause an existing goal, or a re-onboarding user keeps
+      // being scored on it.
+      if (goalPlan && db) {
+        const prevGoals: Record<string, any> = {};
+        for (const id of ['weightLoss', 'weightGain'] as const) {
+          const g = await getDoc(doc(db, 'users', user.uid, 'goals', id));
+          if (g.exists()) prevGoals[id] = g.data();
+        }
+        await saveWeightGoalPlan({ uid: user.uid, plan: goalPlan, prevGoals, effectiveWeekId: goalChangeTiming(null).weekId });
+      }
       if (!weightOn && db) {
         for (const id of ['weightLoss', 'weightGain'] as const) {
           const g = await getDoc(doc(db, 'users', user.uid, 'goals', id));
@@ -334,12 +317,6 @@ export default function OnboardingRecommendedScreen({ navigation }: Props) {
               />
               {weightOn ? (
                 <>
-                  {/* Say the quiet part here rather than letting someone log
-                      weigh-ins for weeks and wonder why they score nothing.
-                      Today's setup card follows this up with a one-tap link. */}
-                  <AppText variant="rowSubtitle" color="muted" style={styles.weightNote}>
-                    Set a goal weight later in Goals to earn FP for this.
-                  </AppText>
                   <View style={styles.chips}>
                     {[1, 2, 3, 4, 5, 6, 7].map((n) => {
                       const sel = weighDays === n;
@@ -357,47 +334,32 @@ export default function OnboardingRecommendedScreen({ navigation }: Props) {
                       );
                     })}
                   </View>
-                  {targetDate ? (
+                  {goalOpen ? (
                     <>
-                      <AppText variant="eyebrow" color="muted" style={styles.sectionLabel}>Goal target date</AppText>
-                      <View style={styles.group}>
-                        <View style={styles.dateRow}>
-                          <TouchableOpacity
-                            onPress={() => {
-                              const next = shiftISO(targetDate, -7);
-                              if (!isPast(next)) { setTargetDate(next); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }
-                            }}
-                            style={[styles.stepBtn, isPast(shiftISO(targetDate, -7)) && styles.stepBtnDisabled]}
-                          >
-                            <AppText variant="rowTitle" color="secondary">−</AppText>
-                          </TouchableOpacity>
-                          <View style={styles.dateCenter}>
-                            <AppText variant="rowTitle" color="primary">{formatTargetDate(targetDate)}</AppText>
-                            {(() => {
-                              // Live: nudging the date changes what it asks of you.
-                              const live = goalLbs > 0 ? impliedPace(todayYmdLocal(), targetDate, goalLbs) : targetPace;
-                              if (!live) return null;
-                              const hard = isAggressivePace(live, isGainGoal);
-                              return (
-                                <AppText variant="rowSubtitle" style={{ color: hard ? colors.warning : colors.textMuted }}>
-                                  ~{Math.round(live * 10) / 10} lb/week{hard ? ' · hard to hold' : ''}
-                                </AppText>
-                              );
-                            })()}
-                          </View>
-                          <TouchableOpacity
-                            onPress={() => { setTargetDate(shiftISO(targetDate, 7)); Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); }}
-                            style={styles.stepBtn}
-                          >
-                            <AppText variant="rowTitle" color="secondary">+</AppText>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                      <AppText variant="rowSubtitle" color="muted" style={styles.note}>
-                        A realistic date at a healthy pace. Nudge it a week at a time, and change it anytime.
-                      </AppText>
+                      <WeightGoalForm
+                        units={stats.units}
+                        currentLb={stats.weightLb}
+                        today={todayYmdLocal()}
+                        disabled={isSubmitting}
+                        showAllErrors={goalTried}
+                        onPlan={setGoalResult}
+                      />
+                      <TouchableOpacity onPress={() => { setGoalOpen(false); setGoalTried(false); }} style={styles.goalLink} hitSlop={8} accessibilityRole="button">
+                        <AppText variant="rowSubtitle" color="muted">Skip the goal weight for now</AppText>
+                      </TouchableOpacity>
                     </>
-                  ) : null}
+                  ) : (
+                    <>
+                      {/* Say the quiet part here rather than letting someone log
+                          weigh-ins for weeks and wonder why they score nothing. */}
+                      <AppText variant="rowSubtitle" color="muted" style={styles.note}>
+                        Weigh-ins earn FP once you have a goal weight. Set it now, or later from Today.
+                      </AppText>
+                      <TouchableOpacity onPress={() => setGoalOpen(true)} style={styles.goalLink} hitSlop={8} accessibilityRole="button">
+                        <AppText variant="rowTitle" color="accent">Set a goal weight</AppText>
+                      </TouchableOpacity>
+                    </>
+                  )}
                 </>
               ) : null}
 
@@ -451,17 +413,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.base,
   },
   note: { marginTop: spacing.base, lineHeight: 18 },
-  weightNote: { marginTop: -spacing.xs, marginBottom: spacing.sm, lineHeight: 17 },
+  goalLink: { alignSelf: 'flex-start', paddingVertical: spacing.sm, marginBottom: spacing.sm },
   catRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginTop: spacing.xl,
     marginBottom: spacing.sm,
   },
-  dateRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.md },
-  dateCenter: { flex: 1, alignItems: 'center', gap: 2 },
-  stepBtn: { width: 44, height: 44, borderRadius: radius.tile, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  stepBtnDisabled: { opacity: 0.35 },
   footer: { paddingHorizontal: spacing.lg, paddingBottom: spacing.base, paddingTop: spacing.md },
   button: { width: '100%' },
 });

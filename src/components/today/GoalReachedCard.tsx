@@ -79,7 +79,7 @@ export default function GoalReachedCard() {
         <TouchableOpacity
           style={styles.primary}
           activeOpacity={0.85}
-          onPress={() => { hide(); nav.navigate('MMRGoals'); }}
+          onPress={() => { hide(); nav.navigate('WeightGoal'); }}
           accessibilityRole="button"
         >
           <AppText variant="rowTitle" style={{ color: colors.onPrimary }}>Set a new goal</AppText>

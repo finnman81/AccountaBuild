@@ -356,9 +356,12 @@ export default function ProfileScreen() {
   const photoURL = String(profile?.photoURL ?? '').trim() || null;
   const name = String(profile?.displayName ?? user.displayName ?? user.email ?? 'You');
 
+  // The goal weight comes from the goal in play, not from a copy on the profile.
+  const activeWeightGoal = ['weightLoss', 'weightGain'].map((id) => mmrGoals[id]).find((g) => g?.status === 'active');
+  const goalWeightLb = Number(activeWeightGoal?.goalWeight) > 0 ? Number(activeWeightGoal.goalWeight) : null;
   const statItems = [
     { key: 'weightCurrent', label: 'Current weight', value: profile?.weightCurrent == null ? '-' : formatWeightForUnits(profile.weightCurrent, profile?.units), focusField: 'weightCurrent' as const },
-    { key: 'weightGoal', label: 'Goal weight', value: profile?.weightGoal == null ? '-' : formatWeightForUnits(profile.weightGoal, profile?.units), focusField: 'weightGoal' as const },
+    { key: 'weightGoal', label: 'Goal weight', value: goalWeightLb == null ? '-' : formatWeightForUnits(goalWeightLb, profile?.units), focusField: 'weightGoal' as const },
     { key: 'height', label: 'Height', value: profile?.height == null ? '-' : formatHeightInches(profile.height), focusField: 'height' as const },
     { key: 'age', label: 'Age', value: profile?.age == null ? '-' : String(profile.age), focusField: 'age' as const },
   ];
@@ -540,7 +543,7 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 key={s.key}
                 style={{ flex: 1 }}
-                onPress={() => nav.navigate('EditProfile', { focusField: s.focusField })}
+                onPress={() => (s.key === 'weightGoal' ? nav.navigate('WeightGoal') : nav.navigate('EditProfile', { focusField: s.focusField }))}
               >
                 <View style={{ borderRadius: 16, padding: 14, backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.04)' }}>
                   <AppText variant="label" color="secondary">

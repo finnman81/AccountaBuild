@@ -2,18 +2,6 @@ import { doc, onSnapshot, serverTimestamp, setDoc, getDoc } from 'firebase/fires
 
 import { db } from '../firebase/firebase';
 import { upsertMyPublicUser } from './publicUsers';
-import { upsertGoal } from './mmrGoals';
-import { DEFAULT_TZ, yyyyMmDdInTz } from '../mmr/time';
-
-/** Add N days to a YYYY-MM-DD string (noon anchor avoids DST edge cases). */
-function addDaysToYmd(ymd: string, days: number): string {
-  const d = new Date(`${ymd}T12:00:00`);
-  d.setDate(d.getDate() + days);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${dd}`;
-}
 
 export type UserProfile = {
   uid: string;
@@ -24,7 +12,6 @@ export type UserProfile = {
   age: number | null;
   weightCurrent: number | null;
   weightGoal: number | null;
-  weightTargetDate: string | null; // YYYY-MM-DD
   /** Display-units preference (weight is always STORED in lb regardless). */
   units?: 'imperial' | 'metric' | null;
   // User-level goals (persist across groups)
@@ -56,7 +43,6 @@ export function subscribeMyProfile(
         age: data.age ?? null,
         weightCurrent: data.weightCurrent ?? null,
         weightGoal: data.weightGoal ?? null,
-        weightTargetDate: data.weightTargetDate ?? null,
         units: data.units === 'metric' ? 'metric' : data.units === 'imperial' ? 'imperial' : null,
         dailyCalorieGoal: typeof data.dailyCalorieGoal === 'number' ? data.dailyCalorieGoal : null,
         workoutsPerWeek: typeof data.workoutsPerWeek === 'number' ? data.workoutsPerWeek : null,
@@ -76,7 +62,6 @@ export async function updateMyProfile(params: {
   age?: number | null;
   weightCurrent?: number | null;
   weightGoal?: number | null;
-  weightTargetDate?: string | null; // YYYY-MM-DD
   dailyCalorieGoal?: number | null;
   workoutsPerWeek?: number | null;
   logCaloriesDaysPerWeek?: number | null;
@@ -90,7 +75,6 @@ export async function updateMyProfile(params: {
   if (params.age !== undefined) patch.age = params.age;
   if (params.weightCurrent !== undefined) patch.weightCurrent = params.weightCurrent;
   if (params.weightGoal !== undefined) patch.weightGoal = params.weightGoal;
-  if (params.weightTargetDate !== undefined) patch.weightTargetDate = params.weightTargetDate;
   if (params.dailyCalorieGoal !== undefined) patch.dailyCalorieGoal = params.dailyCalorieGoal;
   if (params.workoutsPerWeek !== undefined) patch.workoutsPerWeek = params.workoutsPerWeek;
   if (params.logCaloriesDaysPerWeek !== undefined) patch.logCaloriesDaysPerWeek = params.logCaloriesDaysPerWeek;
@@ -113,54 +97,11 @@ export async function updateMyProfile(params: {
 
   await upsertMyPublicUser(params.uid, publicPatch);
 
-  // Optional: if user explicitly set/cleared a weight target date or goal weight, sync it into the MMR weight timeline goal.
-  // This keeps "Edit profile" as the simplest place to define a weight timeline.
-  if (params.weightGoal !== undefined || params.weightTargetDate !== undefined) {
-    const snap = await getDoc(doc(db, 'users', params.uid));
-    const u = snap.exists() ? ((snap.data() as any) ?? {}) : {};
-    const weightGoal = u.weightGoal as number | null | undefined;
-
-    // Start of timeline: lock in start date + start weight when first enabled.
-    const today = yyyyMmDdInTz(new Date(), DEFAULT_TZ);
-    const startDate = (u.weightGoalStartDate as string | null | undefined) ?? today;
-    const startWeight = (u.weightGoalStartWeight as number | null | undefined) ?? (u.weightCurrent as number | null | undefined);
-
-    // Need a goal + a start weight to build a timeline; otherwise pause.
-    if (!weightGoal || !startWeight || startWeight <= 0) {
-      await Promise.all([
-        upsertGoal(params.uid, 'weightLoss', { type: 'weightLoss', status: 'paused' }),
-        upsertGoal(params.uid, 'weightGain', { type: 'weightGain', status: 'paused' }),
-      ]);
-      return;
-    }
-
-    // Default the target end date to 12 weeks out from the start when the user
-    // hasn't picked one (start date already defaults to today, above).
-    const targetDate = ((u.weightTargetDate as string | null | undefined) ?? null) || addDaysToYmd(startDate, 84);
-
-    // Persist locked timeline anchors + the defaulted target date if missing.
-    const anchorsPatch: Record<string, unknown> = {};
-    if (u.weightGoalStartDate == null) anchorsPatch.weightGoalStartDate = startDate;
-    if (u.weightGoalStartWeight == null) anchorsPatch.weightGoalStartWeight = startWeight;
-    if (u.weightTargetDate == null) anchorsPatch.weightTargetDate = targetDate;
-    if (Object.keys(anchorsPatch).length) {
-      await setDoc(doc(db, 'users', params.uid), anchorsPatch, { merge: true });
-    }
-
-    const isLoss = weightGoal < startWeight;
-    const activeId = isLoss ? 'weightLoss' : 'weightGain';
-    const inactiveId = isLoss ? 'weightGain' : 'weightLoss';
-
-    await upsertGoal(params.uid, activeId, {
-      type: activeId,
-      status: 'active',
-      startWeight,
-      goalWeight: weightGoal,
-      startDate,
-      targetEndDate: targetDate,
-    });
-    await upsertGoal(params.uid, inactiveId, { type: inactiveId, status: 'paused' });
-  }
+  // The weight GOAL is not built from profile fields. It used to be: a goal
+  // weight or target date saved here created a goal from anchors kept on the
+  // profile, months out of date. The weight goal flow owns it now
+  // (services/mmrGoals.ts saveWeightGoalPlan); profile.weightGoal is a
+  // display mirror that flow writes.
 }
 
 export type PublicMemberProfile = {

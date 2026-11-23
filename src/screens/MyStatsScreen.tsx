@@ -178,7 +178,9 @@ export default function MyStatsScreen({ navigation, route }: Props) {
     const lo = Math.min(...lbs);
     const hi = Math.max(...lbs);
     const weeks = new Set(days.map((d) => weekStartOf(d.date))).size;
-    const goal = goals.weightLoss?.status === 'active' || goals.weightGain?.status === 'active' ? profile.weightGoal : null;
+    const activeGoal = goals.weightLoss?.status === 'active' ? goals.weightLoss : goals.weightGain?.status === 'active' ? goals.weightGain : null;
+    const goalNum = Number(activeGoal?.goalWeight);
+    const goal = activeGoal && Number.isFinite(goalNum) && goalNum > 0 ? goalNum : null;
     const series = thin(days, 40);
     return {
       days,
@@ -196,7 +198,7 @@ export default function MyStatsScreen({ navigation, route }: Props) {
       firstDate: days[0]!.date,
       lastDate: days[days.length - 1]!.date,
     };
-  }, [logs, profile.weightGoal, goals]);
+  }, [logs, goals]);
 
   // ---- Workouts -----------------------------------------------------------
   const workouts = useMemo(() => {

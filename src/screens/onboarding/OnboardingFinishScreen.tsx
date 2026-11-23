@@ -45,7 +45,6 @@ export default function OnboardingFinishScreen({}: Props) {
     dailyCalorieGoal?: number;
     workoutsPerWeek?: number;
     weightGoal?: number;
-    weightTargetDate?: string;
     units?: 'imperial' | 'metric';
     caloriesOn?: boolean;
     weightOn?: boolean;
@@ -67,7 +66,6 @@ export default function OnboardingFinishScreen({}: Props) {
           dailyCalorieGoal: profile.dailyCalorieGoal ?? undefined,
           workoutsPerWeek: profile.workoutsPerWeek ?? undefined,
           weightGoal: profile.weightGoal ?? undefined,
-          weightTargetDate: profile.weightTargetDate ?? undefined,
           // A 0 cadence is the off switch (Recommended writes it for a
           // category the user turned off); those rows stay out of the summary.
           caloriesOn: profile.logCaloriesDaysPerWeek !== 0,
@@ -163,7 +161,6 @@ export default function OnboardingFinishScreen({}: Props) {
   if (summary.caloriesOn !== false && summary.dailyCalorieGoal != null) rows.push(['Calories a day', summary.dailyCalorieGoal.toLocaleString()]);
   if (summary.workoutsPerWeek) rows.push(['Workouts a week', String(summary.workoutsPerWeek)]);
   if (summary.weightOn !== false && summary.weightGoal != null) rows.push(['Goal weight', formatWeightForUnits(summary.weightGoal, summary.units)]);
-  if (summary.weightOn !== false && summary.weightTargetDate) rows.push(['Target date', summary.weightTargetDate]);
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>

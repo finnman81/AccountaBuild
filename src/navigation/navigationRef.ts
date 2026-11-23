@@ -52,9 +52,9 @@ export function navigateToWeekReview(weekId?: string) {
   });
 }
 
-/** Open the Goals editor (goal-deadline push tap). Root-level modal. */
+/** Open the weight goal flow (the "goal ran out of time" push tap). Root-level modal. */
 export function navigateToGoals() {
   runOrQueue(() => {
-    navigationRef.navigate('MMRGoals', { focus: 'weight' } as any);
+    navigationRef.navigate('WeightGoal' as any);
   });
 }
