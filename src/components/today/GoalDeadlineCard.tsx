@@ -55,7 +55,7 @@ export default function GoalDeadlineCard() {
       (p) => {
         const w = Number(p?.weightCurrent);
         setCurrentLb(Number.isFinite(w) && w > 0 ? Math.round(w * 10) / 10 : null);
-        const fw = (p as any)?.firstWeekId;
+        const fw = p?.firstWeekId;
         setFirstWeekId(typeof fw === 'string' ? fw : null);
       },
       undefined,
@@ -153,6 +153,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary,
     padding: spacing.base,
+    marginTop: spacing.md,
     marginBottom: spacing.base,
   },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },

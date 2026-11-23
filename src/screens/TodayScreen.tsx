@@ -516,6 +516,10 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
       <View style={{ height: 20 }} />
       <WeeklyRecapBanner onOpen={onOpenWeeklyRecap ?? (() => {})} />
       <UpdateBanner />
+      {/* A weight goal that finished or ran out of time: scoring waits on the
+          answer, so it goes ahead of the setup and growth cards. */}
+      <GoalReachedCard />
+      <GoalDeadlineCard />
       <NotificationPromptCard />
       <SetupChecklistCard />
       {/* Growth: a solo group gets an invite card; a real group with no
@@ -536,8 +540,6 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
       {/* Weekly signing is switched off (Jake, 2026-10-25: little use, adds
           noise). Flip SIGNING_ENABLED to bring the card back; data is kept. */}
       {SIGNING_ENABLED ? <SignWeekCard memberUids={memberUids} publicUsers={publicUsers} canSee={canSee} /> : null}
-      <GoalReachedCard />
-      <GoalDeadlineCard />
       <TargetReviewCard />
       {challenge && challengeInfo ? (
         <PressableScale

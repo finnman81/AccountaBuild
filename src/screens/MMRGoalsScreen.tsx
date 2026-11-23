@@ -98,7 +98,7 @@ export default function MMRGoalsScreen() {
         if (!p) return;
         if (typeof p.dailyCalorieGoal === 'number') setDailyCalorieGoal(String(p.dailyCalorieGoal));
         if (typeof p.logWeightDaysPerWeek === 'number' && p.logWeightDaysPerWeek > 0) setLogWeightDaysPerWeek(String(p.logWeightDaysPerWeek));
-        const fw = (p as any).firstWeekId;
+        const fw = p.firstWeekId;
         setFirstWeekId(typeof fw === 'string' ? fw : null);
       },
       undefined,

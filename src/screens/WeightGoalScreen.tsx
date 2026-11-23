@@ -50,7 +50,7 @@ export default function WeightGoalScreen() {
       (p) => {
         const w = Number(p?.weightCurrent);
         setCurrentLb(Number.isFinite(w) && w > 0 ? Math.round(w * 10) / 10 : null);
-        const fw = (p as any)?.firstWeekId;
+        const fw = p?.firstWeekId;
         setFirstWeekId(typeof fw === 'string' ? fw : null);
         setWeighDays(typeof p?.logWeightDaysPerWeek === 'number' ? p.logWeightDaysPerWeek : null);
         setProfileReady(true);

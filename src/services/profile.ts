@@ -19,6 +19,13 @@ export type UserProfile = {
   workoutsPerWeek?: number | null;
   logCaloriesDaysPerWeek?: number | null;
   logWeightDaysPerWeek?: number | null;
+  /**
+   * The member's first scored week (server-written). Goal edits count right
+   * away until it ends. It was never mapped here, so every screen read it as
+   * missing = "still in the first week": the Monday lock on the Goals page
+   * was off for everyone (found 2026-11-23).
+   */
+  firstWeekId?: string | null;
 };
 
 export function subscribeMyProfile(
@@ -48,6 +55,7 @@ export function subscribeMyProfile(
         workoutsPerWeek: typeof data.workoutsPerWeek === 'number' ? data.workoutsPerWeek : null,
         logCaloriesDaysPerWeek: typeof data.logCaloriesDaysPerWeek === 'number' ? data.logCaloriesDaysPerWeek : null,
         logWeightDaysPerWeek: typeof data.logWeightDaysPerWeek === 'number' ? data.logWeightDaysPerWeek : null,
+        firstWeekId: typeof data.firstWeekId === 'string' ? data.firstWeekId : null,
       });
     },
     onError,
