@@ -1195,6 +1195,16 @@ exports.creditInviter = onDocumentWritten('groups/{groupId}/members/{memberId}',
   }
 });
 
+// One-shot: the post-Thanksgiving pop-up + push, Mon 11/30/2026 8 AM ET
+// (broadcast.js). Date-checked and marker-guarded; delete after it runs.
+exports.restartBroadcast = onSchedule(
+  { schedule: '0 8 30 11 *', timeZone: TZ, timeoutSeconds: 300, memory: '256MiB', retryCount: 2 },
+  async () => {
+    const r = await require('./broadcast').runRestartBroadcast(db, new Date());
+    console.log('[restartBroadcast]', JSON.stringify(r));
+  },
+);
+
 // Recruit contest scoreboard: re-check qualification (3 log days in a new
 // member's first 7) and rewrite public standings. Cheap at this size.
 exports.contestTally = onSchedule(
