@@ -2,7 +2,7 @@ import type { GroupLog, LogType } from '../services/logs';
 import type { PublicUser } from '../services/publicUsers';
 import type { Tier } from '../mmr/types';
 import { formatMinutesHM, formatWeightForUnits, friendlyNameFromDisplayName, type Units } from '../utils/formatters';
-import { isHibernating, shieldedWeekIds } from '../mmr/shields';
+import { isHibernating, isHolidayRestDay, shieldedWeekIds } from '../mmr/shields';
 import { DEFAULT_TZ, isoWeekIdInTz, yyyyMmDdInTz, zonedNoonUtcFromYmd } from '../mmr/time';
 
 export type ChecklistType = 'calories' | 'workout' | 'weight';
@@ -379,7 +379,7 @@ function goalStreakWalk(params: GoalStreakParams): { streak: number; stoppedAt: 
     // Same for TODAY when nothing is logged yet: the day isn't over. Without
     // this a 7-day target read 0 every morning until the first log (prod
     // 2026-09-14: Regmong, 53 -> 0 on his first day back).
-    if (dstr === today || shielded.has(weekId)) {
+    if (dstr === today || shielded.has(weekId) || isHolidayRestDay(dstr)) {
       cur.setDate(cur.getDate() - 1);
       continue;
     }
@@ -649,7 +649,7 @@ export function streakWeekStates(params: {
     if (counted.has(date)) return { date, label, state: 'logged' as const };
     if (date > today) return { date, label, state: 'ahead' as const };
     if (date === today) return { date, label, state: 'today' as const };
-    if (isShielded) return { date, label, state: 'rest' as const };
+    if (isShielded || isHolidayRestDay(date)) return { date, label, state: 'rest' as const };
     if (!cats.length) return { date, label, state: 'missed' as const }; // legacy rule: every day counts
     const left = 6 - i;
     const onPace = (c: { dates: Set<string>; target: number }) => {

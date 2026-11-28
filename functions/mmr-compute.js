@@ -619,7 +619,8 @@ async function computeUserWeek(db, { uid, weekId, seasonId: seasonIdIn, apply = 
     // and the previous week is recomputed every run, so any later rewrite of
     // the range (a re-apply, an early wake) used to un-shield a closed week.
     const hibShield = hibernating || inGraceWeek || weeklyData?.hibernationShield === true;
-    const onVacation = weeklyData?.vacation === true || hibShield;
+    const holidayWeek = core.HOLIDAY_WEEKS.has(weekId);
+    const onVacation = weeklyData?.vacation === true || hibShield || holidayWeek;
 
     // Freeze mechanics only at week CLOSE — mid-week state never consumes/earns.
     const freezeUsed = !isCurrentWeek && !completedWeek && !onVacation && streakBefore > 0 && freezeBefore > 0;
@@ -765,6 +766,7 @@ async function computeUserWeek(db, { uid, weekId, seasonId: seasonIdIn, apply = 
         updatedAt: FieldValue.serverTimestamp(),
         dataSource: 'self_reported',
         ...(hibShield ? { hibernationShield: true } : {}),
+        ...(holidayWeek ? { holidayWeek: true } : {}),
         ...(Object.keys(goals).length === 0
           ? {}
           : firstWeekLiveGoals

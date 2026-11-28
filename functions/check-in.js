@@ -41,6 +41,12 @@ const LOOKBACK_DAYS = 60;
 const RETURN_WINDOW_DAYS = 7;
 const RETURN_LOG_DAYS = 3;
 const COMEBACK_FP = 30; // = the floor of one missed-week penalty
+
+// Back-on-Monday bonus after Thanksgiving 2026: RESTART_FP once per member for
+// any log dated Mon 11/30 and made that day (Eastern). Rides the comebacks
+// path, so the scorer adds it to W49 with no scoring change.
+const RESTART_DAY = '2026-11-30';
+const RESTART_FP = 50;
 // App Review's demo group: fake members, and the reviewer must never get
 // a pop-up about a seeded account going quiet.
 const SKIP_GROUPS = new Set(['demo-review-crew']);
@@ -253,6 +259,29 @@ async function awardBadge(db, uid, docId, achievementId, title, seasonId) {
 }
 
 /**
+ * The Monday restart bonus. Returns the FP granted (0 if not eligible or
+ * already paid). The doc id is fixed per member, so create() pays once even
+ * when several logs land at the same moment.
+ */
+async function restartBonusOnLog(db, { uid, gid, date, now = new Date(), computeWeek }) {
+  if (date !== RESTART_DAY || core.yyyyMmDdInTz(now, TZ) !== RESTART_DAY) return 0;
+  try {
+    await db.doc(`users/${uid}/comebacks/restart-${RESTART_DAY}`).create({
+      kind: 'restart',
+      weekId: core.isoWeekIdInTz(now, TZ),
+      seasonId: core.seasonIdFromDate(now, TZ),
+      fp: RESTART_FP,
+      groupId: gid,
+      at: FieldValue.serverTimestamp(),
+    });
+  } catch {
+    return 0; // already paid
+  }
+  if (computeWeek) await computeWeek(uid).catch((e) => console.warn('[restartBonus] recompute failed', uid, e));
+  return RESTART_FP;
+}
+
+/**
  * Called for every new log. Cheap when there's no check-in doc (one read).
  * `computeWeek(uid)` recomputes the member's current week so the FP lands now.
  */
@@ -347,5 +376,6 @@ async function recordReachOut(db, { gid, uid, by }) {
 module.exports = {
   findQuietMembers, trackComeback, recordReachOut, announcementFor,
   restQuietMembers, wakeRestingOnLog, postChat, firstName, REST_DAYS,
+  restartBonusOnLog, RESTART_DAY, RESTART_FP,
   QUIET_DAYS, RETURN_LOG_DAYS, RETURN_WINDOW_DAYS, COMEBACK_FP,
 };

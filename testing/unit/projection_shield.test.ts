@@ -19,6 +19,10 @@ import { onSnapshot } from 'firebase/firestore';
 import { computeProjection, subscribeMyMmrProjection, type MmrProjection } from '../../src/services/mmrProjection';
 import { DEFAULT_TZ, isoWeekIdInTz, isoWeekRangeInTz, nextIsoWeekId, prevIsoWeekId, yyyyMmDdInTz } from '../../src/mmr/time';
 
+// Pin the clock to an ordinary week: a holiday week (HOLIDAY_WEEKS) is
+// shielded for everyone and would make the "no shield" cases fail.
+jest.useFakeTimers({ now: new Date('2026-12-09T17:00:00Z'), doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'clearTimeout', 'clearInterval', 'clearImmediate', 'queueMicrotask'] });
+
 const weekId = isoWeekIdInTz(new Date(), DEFAULT_TZ);
 const today = yyyyMmDdInTz(new Date(), DEFAULT_TZ);
 // A day this week that isn't today, so a what-if workout adds a NEW day.

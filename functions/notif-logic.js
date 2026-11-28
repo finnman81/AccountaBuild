@@ -69,6 +69,8 @@ async function evaluateStreakRisk(db, now) {
   const weekStart = weekDates[0];
   const weekEnd = weekDates[weekDates.length - 1];
   const daysLeft = weekDates.filter((d) => d >= today).length; // including today
+  // A holiday week can't break anyone's week streak: nothing is at risk.
+  if (core.HOLIDAY_WEEKS.has(weekId)) return { items: [], evaluated: 0 };
 
   const usersSnap = await db.collection('users').get();
   const items = [];

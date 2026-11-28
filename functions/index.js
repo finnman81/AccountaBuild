@@ -1070,6 +1070,13 @@ exports.checkInOnLog = onDocumentCreated('groups/{groupId}/logs/{logId}', async 
   const now = new Date();
   try {
     const woke = await checkIn.wakeRestingOnLog(db, uid);
+    await checkIn.restartBonusOnLog(db, {
+      uid,
+      gid: event.params.groupId,
+      date: String(log.date || ''),
+      now,
+      computeWeek: (u) => computeUserWeek(db, { uid: u, weekId: core.isoWeekIdInTz(now, TZ), apply: true, now }),
+    });
     const came = await checkIn.trackComeback(db, {
       gid: event.params.groupId,
       uid,

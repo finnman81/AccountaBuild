@@ -437,7 +437,16 @@ function zonedNoonUtcFromYmd(yyyyMmDd, timeZone = DEFAULT_TZ) {
   return fromZonedTime(`${yyyyMmDd}T12:00:00`, timeZone);
 }
 
+/**
+ * Holiday weeks for EVERYONE: scored like a vacation week. The week streak
+ * holds (no reset, no freeze spent), no missed or partial penalty, and
+ * anything logged still scores. Thanksgiving 2026 (W48, Nov 23-29). The
+ * daily streak's matching rest days live in src/mmr/shields.ts.
+ */
+const HOLIDAY_WEEKS = new Set(['2026-W48']);
+
 module.exports = {
+  HOLIDAY_WEEKS,
   RULES_VERSION,
   K,
   wA,

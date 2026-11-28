@@ -48,3 +48,24 @@ export function shieldedWeekIds(pub: {
   return out;
 }
 
+/**
+ * Holiday rest days for EVERYONE: a missed day here neither counts nor breaks
+ * the daily streak; a logged day still counts. Thanksgiving 2026 broke most
+ * streaks (prod 11/28: daily logging fell to 5 members on 11/25 and 11/26),
+ * so Thu 11/19 through Sun 11/29 rest for all, and the chain picks up on
+ * Monday 11/30. Opens 11/19, not 11/21: one member's 135-day chain broke on
+ * 11/19-20, and the two extra days change no one else's number. Lives in the
+ * walk, not in a stored number, so every recompute (mine and my teammates'
+ * rails) agrees.
+ */
+export const HOLIDAY_REST_DAYS: ReadonlySet<string> = new Set([
+  '2026-11-19', '2026-11-20', '2026-11-21', '2026-11-22', '2026-11-23', '2026-11-24',
+  '2026-11-25', '2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29',
+]);
+
+/** Holiday weeks: scored like a vacation week for everyone. Mirror of functions/mmr-core.js HOLIDAY_WEEKS. */
+export const HOLIDAY_WEEKS: ReadonlySet<string> = new Set(['2026-W48']);
+
+export function isHolidayRestDay(ymd: string): boolean {
+  return HOLIDAY_REST_DAYS.has(ymd);
+}

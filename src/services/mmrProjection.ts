@@ -9,6 +9,7 @@ import { breadthFactor, combineWeekScore, coreCategoryCount, goalScore } from '.
 import { calorieBandActiveForWeek, calorieDaysHitFromTotals, firstWeekGrace, tierGainFactor, workoutDaysActiveForWeek } from '../mmr/adherence';
 import { DEFAULT_TZ, isoWeekIdInTz, isoWeekRangeInTz, yyyyMmDdInTz } from '../mmr/time';
 import type { Tier } from '../mmr/types';
+import { HOLIDAY_WEEKS } from '../mmr/shields';
 
 type GoalDoc = any;
 
@@ -537,7 +538,8 @@ export function subscribeMyMmrProjection(uid: string, onChange: (p: MmrProjectio
       weekId >= hib.fromWeekId &&
       weekId <= hib.untilWeekId;
     const inGraceWeek = !!hib && typeof hib.graceWeekId === 'string' && hib.graceWeekId === weekId;
-    const shielded = weeklyVacation || weeklyHibernationShield || inHibernation || inGraceWeek;
+    // Holiday weeks hold for everyone (mirror of core.HOLIDAY_WEEKS on the server).
+    const shielded = weeklyVacation || weeklyHibernationShield || inHibernation || inGraceWeek || HOLIDAY_WEEKS.has(weekId);
     
     onChange(
       computeProjection({
