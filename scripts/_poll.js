@@ -2,7 +2,7 @@
  * Publish an in-app poll, or read its results.
  *
  *   node scripts/_poll.js <admin-key.json> results <pollId>
- *   node scripts/_poll.js <admin-key.json> ask <pollId> "Question?" "Opt A" "Opt B" ... [--send] [--now]
+ *   node scripts/_poll.js <admin-key.json> ask <pollId> "Question?" "Opt A" "Opt B" ... [--send] [--now | --at=ISO]
  *
  * Polls ride the announcement pop-up (config/app.announcements), so publishing
  * is a pure Firestore write — no app build, no release.
@@ -20,6 +20,10 @@ const db = admin.firestore();
 const [, , , cmd, pollId, ...rest] = process.argv;
 const send = rest.includes('--send');
 const now = rest.includes('--now');
+// --at=<ISO time>: unlock at a set time. The poll then goes in the queue only,
+// not the legacy slot, since old bundles ignore activeFrom and would show it early.
+const at = (rest.find((a) => a.startsWith('--at=')) || '').slice(5) || null;
+if (at && !Number.isFinite(Date.parse(at))) { console.error('bad --at time'); process.exit(1); }
 const args = rest.filter((a) => !a.startsWith('--'));
 
 const MAX_QUEUE = 12;
@@ -64,14 +68,14 @@ async function ask() {
     title: 'Quick question',
     lines: ['One tap. It helps decide what gets built next.'],
     poll,
-    ...(now ? {} : { activeFrom: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString() }),
+    ...(at ? { activeFrom: new Date(at).toISOString() } : now ? {} : { activeFrom: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString() }),
   };
 
   console.log(`📋 ${ann.title}`);
   ann.lines.forEach((l) => console.log('  ' + l));
   console.log(`  ${question}`);
   poll.options.forEach((o) => console.log(`   [ ${o.label} ]  (id: ${o.id})`));
-  console.log(`\n  unlocks: ${ann.activeFrom || 'immediately'}`);
+  console.log(`\n  unlocks: ${ann.activeFrom || 'immediately'}${at ? ' (queue only)' : ''}`);
   if (!send) return console.log('\n[dry run] pass --send');
 
   const ref = db.doc('config/app');
@@ -80,7 +84,7 @@ async function ask() {
     const queue = (Array.isArray(cfg.announcements) ? cfg.announcements : []).filter((a) => a && a.id !== ann.id);
     tx.set(ref, {
       announcements: [...queue, ann].slice(-MAX_QUEUE),
-      announcement: ann, // legacy single field — old bundles read ONLY this
+      ...(at ? {} : { announcement: ann }), // legacy single field: old bundles read ONLY this
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     }, { merge: true });
   });
