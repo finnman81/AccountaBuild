@@ -189,6 +189,7 @@ export default function WhatsNewModal() {
   if (!ann || !user?.uid) return null;
 
   const poll = isValidPoll((ann as any).poll) ? ((ann as any).poll as Poll) : null;
+  const mustAnswer = !!poll && !pickedOption;
 
   const pick = async (optionId: string) => {
     if (!poll || !user?.uid) return;
@@ -283,7 +284,15 @@ export default function WhatsNewModal() {
 
   return (
     <Portal>
-      <Modal visible onDismiss={dismiss} contentContainerStyle={styles.modal}>
+      {/* An unanswered poll can't be skipped (2026-12-04): no Skip button, no
+          tap-outside or back-button close. One tap answers it. */}
+      <Modal
+        visible
+        onDismiss={dismiss}
+        dismissable={!mustAnswer}
+        dismissableBackButton={!mustAnswer}
+        contentContainerStyle={styles.modal}
+      >
         <AppText variant="pageTitle" color="primary" style={{ textAlign: 'center' }}>
           {ann.emoji ? `${ann.emoji} ` : ''}{ann.title}
         </AppText>
@@ -367,10 +376,10 @@ export default function WhatsNewModal() {
               <AppText variant="rowTitle" color="muted">{sentEmoji ? 'Done' : 'Later'}</AppText>
             </TouchableOpacity>
           </View>
-        ) : (
+        ) : mustAnswer ? null : (
           <TouchableOpacity style={styles.cta} onPress={dismiss} activeOpacity={0.85}>
             <AppText variant="rowTitle" style={{ color: colors.onPrimary }}>
-              {sentEmoji || pickedOption ? 'Done' : poll ? 'Skip' : 'Got it'}
+              {sentEmoji || pickedOption ? 'Done' : 'Got it'}
             </AppText>
           </TouchableOpacity>
         )}
