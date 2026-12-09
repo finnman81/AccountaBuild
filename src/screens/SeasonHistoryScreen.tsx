@@ -1,5 +1,6 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { Icon } from 'react-native-paper';
 
 import AppText from '../components/ui/AppText';
 import Card from '../components/ui/Card';
@@ -10,6 +11,10 @@ import RankBadge from '../components/mmr/RankBadge';
 import { getHydrated, setHydrated } from '../services/hydrationCache';
 import { useEased } from '../hooks/useCached';
 import { colors, spacing } from '../theme';
+import ShareCardHost, { type ShareCardHandle } from '../components/share/ShareCard';
+import { inviteUrl } from '../constants/links';
+import { inviteCodeOf } from '../services/groups';
+import { useActiveGroup } from '../store/ActiveGroupContext';
 
 // EarnedBadge's rank member covers both seasonRank and seasonPeak in one shape,
 // so Extract must include both literals or it collapses to never.
@@ -27,6 +32,26 @@ export default function SeasonHistoryScreen() {
   const [results, setResults] = useState<SeasonResult[]>(() => (user?.uid ? getHydrated<SeasonResult[]>(`seasons:${user.uid}`) ?? [] : []));
   const [badges, setBadges] = useState<EarnedBadge[]>(() => (user?.uid ? getHydrated<EarnedBadge[]>(`badges:${user.uid}`) ?? [] : []));
   useEased(`${results.length}|${badges.length}`);
+  const { activeGroupId, groups } = useActiveGroup();
+  const shareRef = useRef<ShareCardHandle>(null);
+
+  // Season recap card: final rank and FP, with this member's invite code.
+  const shareSeason = (seasonId: string, rank: string, fp: number | null) => {
+    const g = groups.find((x) => x.groupId === activeGroupId);
+    const code = inviteCodeOf(g);
+    void shareRef.current?.share(
+      {
+        eyebrow: `SEASON ${seasonId}`,
+        big: rank,
+        title: 'Season finished.',
+        sub: fp != null ? `${Math.round(fp)} FP, earned a week at a time.` : 'Earned a week at a time.',
+        accent: colors.rankGold,
+        groupName: g?.name ?? null,
+        inviteCode: code,
+      },
+      `Finished season ${seasonId} at ${rank} on AccountaBuild.${g?.name && code ? ` Join ${g.name}: ${inviteUrl(code)}` : ''}`,
+    );
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -110,6 +135,16 @@ export default function SeasonHistoryScreen() {
                           <AppText variant="rowSubtitle" color="muted">{`FP: ${Math.round(mmr)}`}</AppText>
                         ) : null}
                       </View>
+                      {tier ? (
+                        <TouchableOpacity
+                          onPress={() => shareSeason(r.seasonId, rankLabel(tier, division ?? undefined), mmr)}
+                          hitSlop={10}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Share season ${r.seasonId}`}
+                        >
+                          <Icon source="share-variant" size={20} color={colors.primary} />
+                        </TouchableOpacity>
+                      ) : null}
                     </View>
                   </Card>
                 );
@@ -118,6 +153,7 @@ export default function SeasonHistoryScreen() {
           </>
         )}
       </ScrollView>
+      <ShareCardHost ref={shareRef} />
     </View>
   );
 }

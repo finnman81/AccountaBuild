@@ -22,6 +22,10 @@ export type ShareMoment = {
   sub?: string;
   accent?: string;
   groupName?: string | null;
+  /** Up to three small numbers under the headline: the weekly recap uses them. */
+  stats?: Array<{ value: string; label: string }>;
+  /** The sharer's invite code, printed on the card: a story has no tappable link. */
+  inviteCode?: string | null;
 };
 
 export type ShareCardHandle = { share: (moment: ShareMoment, message: string) => Promise<void> };
@@ -76,9 +80,25 @@ const ShareCardHost = forwardRef<ShareCardHandle>(function ShareCardHost(_props,
               </AppText>
               <AppText style={styles.title}>{moment.title}</AppText>
               {moment.sub ? <AppText style={styles.sub}>{moment.sub}</AppText> : null}
+              {moment.stats?.length ? (
+                <View style={styles.stats}>
+                  {moment.stats.slice(0, 3).map((s) => (
+                    <View key={s.label} style={styles.stat}>
+                      <AppText style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{s.value}</AppText>
+                      <AppText style={styles.statLabel} numberOfLines={1}>{s.label}</AppText>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
             </View>
             <View style={styles.bottom}>
               {moment.groupName ? <AppText style={styles.group}>with {moment.groupName}</AppText> : null}
+              {moment.inviteCode ? (
+                <View style={[styles.invite, { borderColor: accent }]}>
+                  <AppText style={styles.inviteLabel}>JOIN US WITH CODE</AppText>
+                  <AppText style={[styles.inviteCode, { color: accent }]}>{moment.inviteCode}</AppText>
+                </View>
+              ) : null}
               <AppText style={styles.tag}>Nobody left behind.</AppText>
             </View>
           </>
@@ -101,7 +121,14 @@ const styles = StyleSheet.create({
   big: { fontSize: 120, lineHeight: 132, fontWeight: '800', marginTop: 8 },
   title: { color: colors.textPrimary, fontSize: 38, lineHeight: 40, fontFamily: display.extrabold, textTransform: 'uppercase', marginTop: 6, textAlign: 'center' },
   sub: { color: colors.textSecondary, fontSize: 16, lineHeight: 22, marginTop: 10, textAlign: 'center' },
+  stats: { flexDirection: 'row', gap: 10, marginTop: 22, alignSelf: 'stretch' },
+  stat: { flex: 1, alignItems: 'center', backgroundColor: colors.surface, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 6 },
+  statValue: { color: colors.textPrimary, fontSize: 24, fontWeight: '800' },
+  statLabel: { color: colors.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 0.4, marginTop: 2, textTransform: 'uppercase' },
   bottom: { alignItems: 'center', gap: 6 },
+  invite: { alignItems: 'center', borderWidth: 1, borderRadius: 14, paddingHorizontal: 22, paddingVertical: 10, marginVertical: 6 },
+  inviteLabel: { color: colors.textSecondary, fontSize: 11, fontWeight: '800', letterSpacing: 2 },
+  inviteCode: { fontSize: 30, fontWeight: '800', letterSpacing: 6, marginTop: 2 },
   group: { color: colors.textSecondary, fontSize: 15, fontWeight: '600' },
   tag: { color: colors.textMuted, fontSize: 14, fontWeight: '600', letterSpacing: 0.5 },
 });

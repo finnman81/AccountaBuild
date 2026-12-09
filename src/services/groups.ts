@@ -22,6 +22,8 @@ export type UserGroupListItem = {
   name: string;
   description: string | null;
   joinCode: string;
+  /** This member's personal invite code (server-written). Joins with it are credited to them. */
+  inviteCode?: string;
   role: 'admin' | 'member';
   // Optional group metadata (from groups/{groupId})
   logoUrl?: string | null;
@@ -166,7 +168,7 @@ export async function joinGroupByCode(params: {
     );
   }
 
-  const join = joinSnap.data() as { groupId: string; name?: string; description?: string | null; joinCode?: string };
+  const join = joinSnap.data() as { groupId: string; name?: string; description?: string | null; joinCode?: string; inviterUid?: string };
   const groupId = join.groupId;
   const name = join.name ?? 'Group';
   const description = join.description ?? null;
@@ -264,7 +266,9 @@ export async function joinGroupByCode(params: {
   }
 
   // New membership (not a re-join): ask "Who got you here?" once on Today.
-  await markInviterAsk(params.uid, groupId);
+  // A personal invite code already names the inviter, and the server credits
+  // them, so the question is only for joins through the group's own code.
+  if (!join.inviterUid) await markInviterAsk(params.uid, groupId);
   return { groupId };
 }
 
@@ -540,6 +544,15 @@ export function buildInviteMessage(groupName: string | null | undefined, joinCod
   // text too: after a fresh install iOS drops the link context, and this
   // message is where the recipient finds it again.
   return `Join "${name}" on AccountaBuild. We hold each other to it: workouts, calories, weekly goals.\n${inviteLink(joinCode)}\nCode: ${joinCode}`;
+}
+
+/**
+ * The code a member shares: their personal invite code when they have one,
+ * else the group's own code. A join through a personal code is credited to
+ * its owner automatically (functions/invite-codes.js).
+ */
+export function inviteCodeOf(g: { inviteCode?: string | null; joinCode?: string | null } | null | undefined): string | null {
+  return g?.inviteCode || g?.joinCode || null;
 }
 
 /** The join link for a group code: opens the app, or the landing page if not installed. */

@@ -19,7 +19,8 @@ import {
   type GroupChallenge,
 } from '../services/challenges';
 import { buildChallengeStandings } from '../viewmodels/challengeStandings';
-import { subscribeGroupMembers, type GroupMember } from '../services/groups';
+import { inviteCodeOf, subscribeGroupMembers, type GroupMember } from '../services/groups';
+import { useActiveGroup } from '../store/ActiveGroupContext';
 import { subscribePublicUsers, type PublicUser } from '../services/publicUsers';
 import { subscribeMyCanSeeUids } from '../services/visibility';
 import { subscribeGroupLogsSince, daysAgoYYYYMMDD, type GroupLog } from '../services/logs';
@@ -47,6 +48,7 @@ function prettyDate(ymd: string): string {
 export default function ChallengeScreen({ route, navigation }: Props) {
   const { groupId } = route.params;
   const { user } = useContext(AuthContext);
+  const { groups: myGroups } = useActiveGroup();
   const myUid = user?.uid ?? '';
 
   // Cache-then-ease: the group doc, members, names and the standings feed
@@ -190,8 +192,8 @@ export default function ChallengeScreen({ route, navigation }: Props) {
       setEditing(false);
       setSnack('Challenge saved');
       // A named challenge is the easiest reason to bring someone in.
-      if (groupInfo.joinCode) {
-        const code = groupInfo.joinCode;
+      const code = inviteCodeOf(myGroups.find((g) => g.groupId === groupId)) ?? groupInfo.joinCode;
+      if (code) {
         const msg = `Join our "${name.trim() || 'Challenge'}" challenge on AccountaBuild. ${weeks} weeks, everyone in.
 ${inviteUrl(code)}
 Code: ${code}`;

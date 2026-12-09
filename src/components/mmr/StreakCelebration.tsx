@@ -21,6 +21,7 @@ import { duration, easing, spring } from '../../theme/motion';
 import { enqueueCelebration } from '../../services/celebrationQueue';
 import ShareCardHost, { type ShareCardHandle } from '../share/ShareCard';
 import { APP_STORE_URL, inviteUrl } from '../../constants/links';
+import { inviteCodeOf } from '../../services/groups';
 import AppText from '../ui/AppText';
 import ProgressBar from '../ui/ProgressBar';
 
@@ -268,7 +269,8 @@ export default function StreakCelebration() {
   // every share is also a way in.
   const shareStreak = () => {
     const g = groups.find((x) => x.groupId === activeGroupId);
-    const link = g?.joinCode ? inviteUrl(g.joinCode) : APP_STORE_URL;
+    const code = inviteCodeOf(g);
+    const link = code ? inviteUrl(code) : APP_STORE_URL;
     void shareRef.current?.share(
       {
         eyebrow: 'DAY STREAK',
@@ -276,6 +278,7 @@ export default function StreakCelebration() {
         title: big ? copy.title : `${moment.streak} ${moment.streak === 1 ? 'day' : 'days'} straight.`,
         sub: big ? copy.sub : "Logged every day. Rest days count, excuses don't.",
         groupName: g?.name ?? null,
+        inviteCode: code,
       },
       `${moment.streak}-day streak on AccountaBuild.${g?.name ? ` Join ${g.name}:` : ''} ${link}`,
     );

@@ -14,7 +14,7 @@ import { useTodayData } from '../hooks/useTodayData';
 import { useActiveGroup } from '../store/ActiveGroupContext';
 import { subscribeGroupChallenge, challengeProgress, isChallengeVisible, type GroupChallenge } from '../services/challenges';
 import { subscribeLatestGroupMessage, type GroupMessage } from '../services/chat';
-import { subscribeMyGroupMeta } from '../services/groups';
+import { inviteCodeOf, subscribeMyGroupMeta } from '../services/groups';
 import { subscribeUnreadActivityCount } from '../services/activity';
 import { useMyUnits } from '../hooks/useMyUnits';
 import { useYesterdayFp } from '../hooks/useYesterdayFp';
@@ -399,6 +399,7 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
   const rankDivision = typeof publicUsers[myUid]?.rankDivisionPublic === 'number' ? publicUsers[myUid]?.rankDivisionPublic : null;
   const myMember = team.members.find((m) => m.uid === myUid);
   const myGroupItem = groups.find((g) => g.groupId === activeGroupId);
+  const myInviteCode = inviteCodeOf(myGroupItem);
   const myStreak = myMember?.streakDays ?? 0;
 
   // Long-press a teammate on the rail to fire a quick cheer. Deduped per-session
@@ -524,13 +525,13 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
       <SetupChecklistCard />
       {/* Growth: a solo group gets an invite card; a real group with no
           challenge gives its admin a "start one" prompt. */}
-      {memberUids.length < 2 && myGroupItem?.joinCode ? (
-        <InviteFirstCard groupName={groupName} joinCode={myGroupItem.joinCode} />
+      {memberUids.length < 2 && myInviteCode ? (
+        <InviteFirstCard groupName={groupName} joinCode={myInviteCode} />
       ) : null}
       {memberUids.length >= 2 && challengeLoaded && !challenge && myGroupItem?.role === 'admin' ? (
         <ChallengeStartCard groupId={activeGroupId} groupName={groupName} onStart={onOpenChallenge ?? (() => {})} />
       ) : null}
-      <ContestCard uid={myUid} groupName={groupName} joinCode={myGroupItem?.joinCode ?? null} />
+      <ContestCard uid={myUid} groupName={groupName} joinCode={myInviteCode} />
       <InviterPrompt
         uid={myUid}
         groupId={activeGroupId}

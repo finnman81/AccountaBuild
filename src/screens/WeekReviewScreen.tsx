@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Icon } from 'react-native-paper';
@@ -19,6 +19,9 @@ import { display } from '../theme/fonts';
 import { typography } from '../theme/typography';
 import { duration } from '../theme/motion';
 import { useCountTo } from '../components/ui/AnimatedNumber';
+import ShareCardHost, { type ShareCardHandle } from '../components/share/ShareCard';
+import { inviteUrl } from '../constants/links';
+import { inviteCodeOf } from '../services/groups';
 import type { RootStackParamList } from '../navigation/types';
 import type { Tier } from '../mmr/types';
 import { DEFAULT_TZ, isoWeekIdInTz } from '../mmr/time';
@@ -90,7 +93,8 @@ function StatTile({ value, label }: { value: string; label: string }) {
  */
 export default function WeekReviewScreen({ route, navigation }: Props) {
   const { user } = useContext(AuthContext);
-  const { activeGroupId } = useActiveGroup();
+  const { activeGroupId, groups } = useActiveGroup();
+  const shareRef = useRef<ShareCardHandle>(null);
   // Explicit insets, not SafeAreaView: inside a fade-in fullScreenModal the
   // view's first layout can report a 0 top inset on iOS, which slid the
   // header up under the clock (prod 2026-09-21). The launch-time metrics are
@@ -177,6 +181,37 @@ export default function WeekReviewScreen({ route, navigation }: Props) {
       return `${n} weigh-in${n === 1 ? '' : 's'}`;
     }
     return `${Math.round(g.done * 10) / 10} of ${g.target}`;
+  };
+
+  // Weekly recap card: the week's numbers plus this member's invite code, so
+  // a story post is also a way into the group. Offered for a week worth
+  // showing (FP went up); nobody posts a missed week.
+  const canShare = delta > 0;
+  const shareWeek = () => {
+    const g = groups.find((x) => x.groupId === activeGroupId);
+    const code = inviteCodeOf(g);
+    const week = weekNumber(summary.weekId);
+    const third =
+      myTeamRank && team.length > 1
+        ? { value: `#${myTeamRank} of ${team.length}`, label: 'in group' }
+        : { value: String(Math.round(summary.minutesDone)), label: 'minutes' };
+    void shareRef.current?.share(
+      {
+        eyebrow: `WEEK ${week}`,
+        big: `+${delta}`,
+        title: summary.completedWeek ? 'Week completed.' : 'FP earned.',
+        sub: summary.streakAfter > 1 ? `${rankLabel(summary.rankAfter)}. ${summary.streakAfter} weeks in a row.` : rankLabel(summary.rankAfter),
+        accent: colors.success,
+        stats: [
+          { value: String(summary.workoutsDone), label: summary.workoutsDone === 1 ? 'workout' : 'workouts' },
+          { value: String(Math.round(summary.calorieDaysHit)), label: 'cal days' },
+          third,
+        ],
+        groupName: g?.name ?? null,
+        inviteCode: code,
+      },
+      `Week ${week}: +${delta} FP on AccountaBuild.${g?.name && code ? ` Join ${g.name}: ${inviteUrl(code)}` : ''}`,
+    );
   };
 
   const takeaway = summary.completedWeek
@@ -345,8 +380,15 @@ export default function WeekReviewScreen({ route, navigation }: Props) {
           >
             <Text style={styles.ctaText}>Log today</Text>
           </TouchableOpacity>
+          {canShare ? (
+            <TouchableOpacity style={styles.shareBtn} activeOpacity={0.85} onPress={shareWeek} accessibilityRole="button">
+              <Icon source="share-variant" size={16} color={colors.textPrimary} />
+              <Text style={styles.shareText}>Share my week</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </ScrollView>
+      <ShareCardHost ref={shareRef} />
     </View>
   );
 }
@@ -430,4 +472,6 @@ const styles = StyleSheet.create({
   takeawayText: { fontSize: 15, color: colors.textPrimary, lineHeight: 21 },
   ctaBtn: { marginTop: spacing.base, backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
   ctaText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
+  shareBtn: { marginTop: spacing.sm, flexDirection: 'row', gap: 8, borderRadius: 12, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2 },
+  shareText: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
 });

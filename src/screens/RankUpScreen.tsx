@@ -14,6 +14,7 @@ import { duration, easing, spring } from '../theme/motion';
 import ShareCardHost, { type ShareCardHandle } from '../components/share/ShareCard';
 import { useActiveGroup } from '../store/ActiveGroupContext';
 import { APP_STORE_URL, inviteUrl } from '../constants/links';
+import { inviteCodeOf } from '../services/groups';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RankUp'>;
 
@@ -57,9 +58,10 @@ export default function RankUpScreen({ route, navigation }: Props) {
     if (promo) {
       // Story card + this group's invite link: a promotion is the brag people post.
       const g = groups.find((x) => x.groupId === activeGroupId);
-      const link = g?.joinCode ? inviteUrl(g.joinCode) : APP_STORE_URL;
+      const code = inviteCodeOf(g);
+      const link = code ? inviteUrl(code) : APP_STORE_URL;
       await shareRef.current?.share(
-        { eyebrow: 'PROMOTED', big: label, title: 'Earned a week at a time.', accent: colors.rankGold, groupName: g?.name ?? null },
+        { eyebrow: 'PROMOTED', big: label, title: 'Earned a week at a time.', accent: colors.rankGold, groupName: g?.name ?? null, inviteCode: code },
         `Just ranked up to ${label} on AccountaBuild.${g?.name ? ` Join ${g.name}:` : ''} ${link}`,
       );
       return;

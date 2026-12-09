@@ -15,6 +15,7 @@ import {
   removeMemberAsAdmin,
   leaveGroup,
   buildInviteMessage,
+  inviteCodeOf,
   type GroupMember,
 } from '../services/groups';
 import { useActiveGroup } from '../store/ActiveGroupContext';
@@ -48,7 +49,7 @@ function NavRow({ icon, title, subtitle, onPress, danger, divider = true }: { ic
 export default function GroupInfoScreen({ route, navigation }: Props) {
   const { groupId } = route.params;
   const { user } = useContext(AuthContext);
-  const { setActiveGroupId } = useActiveGroup();
+  const { setActiveGroupId, groups: myGroups } = useActiveGroup();
 
   // Cache-then-ease across all three feeds (group doc, members, names/photos).
   const group = useCachedSubscription<GroupDoc | null>(`groupInfo:${groupId}`, (on) =>
@@ -74,17 +75,20 @@ export default function GroupInfoScreen({ route, navigation }: Props) {
     return [...members].sort((a, b) => rank(a) - rank(b) || friendlyNameFromDisplayName(pub[a.uid]?.displayName ?? null, a.uid).localeCompare(friendlyNameFromDisplayName(pub[b.uid]?.displayName ?? null, b.uid)));
   }, [members, pub, myUid]);
 
+  // The member's own code when they have one, so the join is credited to them.
+  const inviteCode = inviteCodeOf(myGroups.find((g) => g.groupId === groupId)) ?? group?.joinCode ?? null;
+
   const copyCode = async () => {
-    if (!group?.joinCode) return;
-    await Clipboard.setStringAsync(group.joinCode);
+    if (!inviteCode) return;
+    await Clipboard.setStringAsync(inviteCode);
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSnack('Join code copied');
   };
 
   const shareInvite = async () => {
-    if (!group?.joinCode) return;
+    if (!inviteCode) return;
     try {
-      await Share.share({ message: buildInviteMessage(group.name, group.joinCode) });
+      await Share.share({ message: buildInviteMessage(group?.name, inviteCode) });
     } catch {
       /* user dismissed the sheet */
     }
@@ -159,11 +163,11 @@ export default function GroupInfoScreen({ route, navigation }: Props) {
         </View>
 
         {/* Invite code */}
-        {group?.joinCode ? (
+        {inviteCode ? (
           <TouchableOpacity onPress={copyCode} activeOpacity={0.8} style={styles.codePill}>
             <View>
               <AppText variant="eyebrow" color="muted">INVITE CODE</AppText>
-              <AppText variant="rowTitle" color="primary" style={styles.codeText}>{group.joinCode}</AppText>
+              <AppText variant="rowTitle" color="primary" style={styles.codeText}>{inviteCode}</AppText>
             </View>
             <View style={styles.codeActions}>
               <TouchableOpacity onPress={shareInvite} hitSlop={8} accessibilityLabel="Share invite" style={styles.codeActionBtn}>

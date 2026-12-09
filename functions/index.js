@@ -21,7 +21,7 @@
  * only way to mute the daily chatter was to also miss teammates finishing
  * goals (user feedback: "the notifications are too much").
  */
-const { onDocumentCreated, onDocumentWritten } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentDeleted, onDocumentWritten } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp } = require('firebase-admin/app');
@@ -1133,16 +1133,34 @@ exports.reminderSlots = onSchedule(
 );
 
 // ---------------------------------------------------------------------------
-// Inviter credit: a new member answered "Who got you here?"
+// Inviter credit. A new member joined with someone's personal invite code
+// (invite-codes.js), or answered "Who got you here?" after joining with the
+// group's own code.
 // ---------------------------------------------------------------------------
 const { rebuildBadgesPublic: rebuildBadgesForInviter } = require('./badges');
+const inviteCodes = require('./invite-codes');
 exports.creditInviter = onDocumentWritten('groups/{groupId}/members/{memberId}', async (event) => {
+  const isNew = !event.data?.before?.exists;
   const before = event.data?.before?.exists ? event.data.before.data() || {} : {};
   const after = event.data?.after?.exists ? event.data.after.data() || {} : null;
   if (!after) return;
+  const { groupId, memberId } = event.params;
+  if (isNew) {
+    try {
+      // Every new member gets a code of their own to share.
+      await inviteCodes.ensureInviteCode(db, { groupId, uid: memberId });
+      // Joined with a personal code: that code names the inviter. Setting
+      // invitedBy runs this function again, and that run gives the credit.
+      if (!after.invitedBy) {
+        const owner = await inviteCodes.inviterForCode(db, { groupId, code: after.joinCode });
+        if (owner && owner !== memberId) await event.data.after.ref.set({ invitedBy: owner }, { merge: true });
+      }
+    } catch (e) {
+      console.error('[creditInviter] invite code failed', e);
+    }
+  }
   const inviter = typeof after.invitedBy === 'string' ? after.invitedBy : null;
   if (!inviter || before.invitedBy) return; // only the first time it's set
-  const { groupId, memberId } = event.params;
   if (inviter === memberId) return;
   try {
     // The inviter must really be in this group.
@@ -1193,6 +1211,15 @@ exports.creditInviter = onDocumentWritten('groups/{groupId}/members/{memberId}',
   } catch (e) {
     console.error('[creditInviter] failed', e);
   }
+});
+
+// A deleted group takes its join codes with it, personal ones included.
+exports.cleanupGroupCodes = onDocumentDeleted('groups/{groupId}', async (event) => {
+  const n = await inviteCodes.deleteCodesForGroup(db, event.params.groupId).catch((e) => {
+    console.error('[cleanupGroupCodes] failed', e);
+    return 0;
+  });
+  if (n) console.log(`[cleanupGroupCodes] ${event.params.groupId}: ${n} codes`);
 });
 
 // One-shot: the post-Thanksgiving pop-up + push, Mon 11/30/2026 8 AM ET
