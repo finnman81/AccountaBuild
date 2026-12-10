@@ -204,7 +204,6 @@ export default function WeekReviewScreen({ route, navigation }: Props) {
         accent: colors.success,
         stats: [
           { value: String(summary.workoutsDone), label: summary.workoutsDone === 1 ? 'workout' : 'workouts' },
-          { value: String(Math.round(summary.calorieDaysHit)), label: 'cal days' },
           third,
         ],
         groupName: g?.name ?? null,
