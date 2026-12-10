@@ -213,6 +213,24 @@ export default function WeekReviewScreen({ route, navigation }: Props) {
     );
   };
 
+  // Only the numbers this member tracks: a goal scored this week, or a total
+  // above zero. Someone with no calorie goal sees no "0 calorie days".
+  const scored = new Set((summary.goals ?? []).map((g) => g.id));
+  const tiles: Array<{ value: string; label: string }> = [
+    { value: String(summary.workoutsDone), label: summary.workoutsDone === 1 ? 'workout' : 'workouts' },
+  ];
+  if (scored.has('minutes') || summary.minutesDone > 0) {
+    tiles.push({ value: String(Math.round(summary.minutesDone)), label: 'minutes' });
+  }
+  if (scored.has('calorieDays') || summary.calorieDaysHit > 0) {
+    tiles.push({ value: String(Math.round(summary.calorieDaysHit * 10) / 10), label: 'calorie days' });
+  }
+  if (scored.has('weightLoss') || scored.has('weightGain') || summary.weighInsDone > 0) {
+    tiles.push({ value: String(summary.weighInsDone), label: summary.weighInsDone === 1 ? 'weigh-in' : 'weigh-ins' });
+  }
+  const tileRows: Array<typeof tiles> = [];
+  for (let i = 0; i < tiles.length; i += 2) tileRows.push(tiles.slice(i, i + 2));
+
   const takeaway = summary.completedWeek
     ? 'Full week banked. Do it again and the streak multiplier starts paying.'
     : best && worst && (worst.A ?? 0) < 0.7
@@ -284,14 +302,13 @@ export default function WeekReviewScreen({ route, navigation }: Props) {
 
         {/* Raw totals */}
         <Section title="The numbers">
-          <View style={styles.tileRow}>
-            <StatTile value={String(summary.workoutsDone)} label={summary.workoutsDone === 1 ? 'workout' : 'workouts'} />
-            <StatTile value={String(Math.round(summary.minutesDone))} label="minutes" />
-          </View>
-          <View style={styles.tileRow}>
-            <StatTile value={String(Math.round(summary.calorieDaysHit * 10) / 10)} label="calorie days" />
-            <StatTile value={String(summary.weighInsDone)} label={summary.weighInsDone === 1 ? 'weigh-in' : 'weigh-ins'} />
-          </View>
+          {tileRows.map((row, i) => (
+            <View key={i} style={styles.tileRow}>
+              {row.map((t) => (
+                <StatTile key={t.label} value={t.value} label={t.label} />
+              ))}
+            </View>
+          ))}
         </Section>
 
         {/* Scoring math */}
