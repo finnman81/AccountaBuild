@@ -15,6 +15,7 @@ import ShareCardHost, { type ShareCardHandle } from '../components/share/ShareCa
 import { useActiveGroup } from '../store/ActiveGroupContext';
 import { APP_STORE_URL, inviteUrl } from '../constants/links';
 import { inviteCodeOf } from '../services/groups';
+import type { Division } from '../mmr/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RankUp'>;
 
@@ -61,7 +62,7 @@ export default function RankUpScreen({ route, navigation }: Props) {
       const code = inviteCodeOf(g);
       const link = code ? inviteUrl(code) : APP_STORE_URL;
       await shareRef.current?.share(
-        { eyebrow: 'PROMOTED', big: label, title: 'Earned a week at a time.', accent: colors.rankGold, groupName: g?.name ?? null, inviteCode: code },
+        { eyebrow: 'PROMOTED', big: label, sub: 'Earned a week at a time.', rank: { tier, division: (division ?? null) as Division | null }, accent: colors.rankGold, groupName: g?.name ?? null, inviteCode: code },
         `Just ranked up to ${label} on AccountaBuild.${g?.name ? ` Join ${g.name}:` : ''} ${link}`,
       );
       return;

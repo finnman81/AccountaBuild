@@ -11,7 +11,7 @@ import RankBadge from '../components/mmr/RankBadge';
 import { getHydrated, setHydrated } from '../services/hydrationCache';
 import { useEased } from '../hooks/useCached';
 import { colors, spacing } from '../theme';
-import ShareCardHost, { type ShareCardHandle } from '../components/share/ShareCard';
+import ShareCardHost, { type ShareCardHandle, type ShareMoment } from '../components/share/ShareCard';
 import { inviteUrl } from '../constants/links';
 import { inviteCodeOf } from '../services/groups';
 import { useActiveGroup } from '../store/ActiveGroupContext';
@@ -36,7 +36,7 @@ export default function SeasonHistoryScreen() {
   const shareRef = useRef<ShareCardHandle>(null);
 
   // Season recap card: final rank and FP, with this member's invite code.
-  const shareSeason = (seasonId: string, rank: string, fp: number | null) => {
+  const shareSeason = (seasonId: string, rank: string, fp: number | null, emblem: ShareMoment['rank']) => {
     const g = groups.find((x) => x.groupId === activeGroupId);
     const code = inviteCodeOf(g);
     void shareRef.current?.share(
@@ -46,6 +46,7 @@ export default function SeasonHistoryScreen() {
         title: 'Season finished.',
         sub: fp != null ? `${Math.round(fp)} FP, earned a week at a time.` : 'Earned a week at a time.',
         accent: colors.rankGold,
+        rank: emblem,
         groupName: g?.name ?? null,
         inviteCode: code,
       },
@@ -137,7 +138,7 @@ export default function SeasonHistoryScreen() {
                       </View>
                       {tier ? (
                         <TouchableOpacity
-                          onPress={() => shareSeason(r.seasonId, rankLabel(tier, division ?? undefined), mmr)}
+                          onPress={() => shareSeason(r.seasonId, rankLabel(tier, division ?? undefined), mmr, { tier, division: division ?? null })}
                           hitSlop={10}
                           accessibilityRole="button"
                           accessibilityLabel={`Share season ${r.seasonId}`}

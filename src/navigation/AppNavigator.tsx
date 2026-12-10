@@ -1,4 +1,5 @@
-import React, { useContext, useEffect, useRef } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Linking } from 'react-native';
 import { DarkTheme as NavDarkTheme, NavigationContainer } from '@react-navigation/native';
 import * as SplashScreen from 'expo-splash-screen';
@@ -44,13 +45,25 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 // Process-wide: the launch URL is handled at most once (see AppNavigator).
 let initialUrlHandled = false;
 
+const SIGNED_IN_BEFORE_KEY = 'signedInBefore';
+
 export default function AppNavigator() {
   const { user, isLoading } = useContext(AuthContext);
   const theme = useTheme();
   const { isCompleted: onboardingCompleted, isLoading: onboardingLoading } = useOnboardingStatus(user?.uid ?? null);
 
+  // A phone that has never signed in opens on "Create your account", not on
+  // "Welcome back". The flag is set at the first sign-in and kept after.
+  const [returning, setReturning] = useState<boolean | null>(null);
+  useEffect(() => {
+    AsyncStorage.getItem(SIGNED_IN_BEFORE_KEY).then((v) => setReturning(v === '1')).catch(() => setReturning(true));
+  }, []);
+  useEffect(() => {
+    if (user?.uid) void AsyncStorage.setItem(SIGNED_IN_BEFORE_KEY, '1').catch(() => {});
+  }, [user?.uid]);
+
   const configError = !isFirebaseConfigured() || firebaseInitError;
-  const ready = configError || (!isLoading && !onboardingLoading);
+  const ready = configError || (!isLoading && !onboardingLoading && returning !== null);
 
   // Invite links (accountabuild://join/CODE, https://app.munitor.ai/join/CODE).
   // A signed-in, onboarded user gets navigated straight to JoinGroup. Anyone
@@ -143,8 +156,10 @@ export default function AppNavigator() {
       >
         {!user ? (
           <>
-            <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
+            {/* The first screen listed is the one that opens. */}
+            {returning ? <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} /> : null}
             <Stack.Screen name="Register" component={RegisterScreen} options={{ headerShown: false }} />
+            {returning ? null : <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />}
             <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ headerShown: false }} />
           </>
         ) : !onboardingCompleted ? (

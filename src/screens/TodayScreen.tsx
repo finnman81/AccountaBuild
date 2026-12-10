@@ -515,6 +515,11 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
           on its own and mounts late; above the log card, every one that
           appeared shoved it down a step. */}
       <View style={{ height: 20 }} />
+      {/* A group of one: the invite goes right under the empty team rail,
+          ahead of every other prompt. Nothing else matters more yet. */}
+      {memberUids.length < 2 && myInviteCode ? (
+        <InviteFirstCard groupName={groupName} joinCode={myInviteCode} />
+      ) : null}
       <WeeklyRecapBanner onOpen={onOpenWeeklyRecap ?? (() => {})} />
       <UpdateBanner />
       {/* A weight goal that finished or ran out of time: scoring waits on the
@@ -523,11 +528,8 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
       <GoalDeadlineCard />
       <NotificationPromptCard />
       <SetupChecklistCard />
-      {/* Growth: a solo group gets an invite card; a real group with no
-          challenge gives its admin a "start one" prompt. */}
-      {memberUids.length < 2 && myInviteCode ? (
-        <InviteFirstCard groupName={groupName} joinCode={myInviteCode} />
-      ) : null}
+      {/* Growth: a real group with no challenge gives its admin a "start
+          one" prompt. */}
       {memberUids.length >= 2 && challengeLoaded && !challenge && myGroupItem?.role === 'admin' ? (
         <ChallengeStartCard groupId={activeGroupId} groupName={groupName} onStart={onOpenChallenge ?? (() => {})} />
       ) : null}

@@ -1,10 +1,13 @@
 import React, { forwardRef, useCallback, useImperativeHandle, useRef, useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import AppText from '../ui/AppText';
 import AppMark from '../ui/AppMark';
+import RankEmblem from '../ui/RankEmblem';
+import type { Division, Tier } from '../../mmr/types';
 import { colors } from '../../theme';
-import { display } from '../../theme/fonts';
+import { display, inter } from '../../theme/fonts';
 
 /**
  * Shareable story card: a branded 9:16 image of a moment (streak, rank-up),
@@ -18,7 +21,7 @@ import { display } from '../../theme/fonts';
 export type ShareMoment = {
   eyebrow: string; // "DAY STREAK", "PROMOTED"
   big: string; // "89", "Gold II"
-  title: string; // "50 days."
+  title?: string; // "50 days."
   sub?: string;
   accent?: string;
   groupName?: string | null;
@@ -26,6 +29,8 @@ export type ShareMoment = {
   stats?: Array<{ value: string; label: string }>;
   /** The sharer's invite code, printed on the card: a story has no tappable link. */
   inviteCode?: string | null;
+  /** A rank moment (promotion, season end) leads with the rank emblem. */
+  rank?: { tier: Tier; division?: Division | null } | null;
 };
 
 export type ShareCardHandle = { share: (moment: ShareMoment, message: string) => Promise<void> };
@@ -61,48 +66,11 @@ const ShareCardHost = forwardRef<ShareCardHandle>(function ShareCardHost(_props,
 
   useImperativeHandle(ref, () => ({ share }), [share]);
 
-  const accent = moment?.accent ?? colors.ringStreakLeader;
   return (
     // Off-screen but mounted: the snapshot needs a real, laid-out view.
     <View pointerEvents="none" style={styles.offscreen}>
-      <View ref={viewRef} collapsable={false} style={styles.card}>
-        {moment ? (
-          <>
-            <View style={[styles.glow, { backgroundColor: accent }]} />
-            <View style={styles.top}>
-              <AppMark size={44} />
-              <AppText style={styles.brand}>AccountaBuild</AppText>
-            </View>
-            <View style={styles.center}>
-              <AppText style={[styles.eyebrow, { color: accent }]}>{moment.eyebrow}</AppText>
-              <AppText style={[styles.big, { color: accent }]} numberOfLines={1} adjustsFontSizeToFit>
-                {moment.big}
-              </AppText>
-              <AppText style={styles.title}>{moment.title}</AppText>
-              {moment.sub ? <AppText style={styles.sub}>{moment.sub}</AppText> : null}
-              {moment.stats?.length ? (
-                <View style={styles.stats}>
-                  {moment.stats.slice(0, 3).map((s) => (
-                    <View key={s.label} style={styles.stat}>
-                      <AppText style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{s.value}</AppText>
-                      <AppText style={styles.statLabel} numberOfLines={1}>{s.label}</AppText>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-            </View>
-            <View style={styles.bottom}>
-              {moment.groupName ? <AppText style={styles.group}>with {moment.groupName}</AppText> : null}
-              {moment.inviteCode ? (
-                <View style={[styles.invite, { borderColor: accent }]}>
-                  <AppText style={styles.inviteLabel}>JOIN US WITH CODE</AppText>
-                  <AppText style={[styles.inviteCode, { color: accent }]}>{moment.inviteCode}</AppText>
-                </View>
-              ) : null}
-              <AppText style={styles.tag}>Nobody left behind.</AppText>
-            </View>
-          </>
-        ) : null}
+      <View ref={viewRef} collapsable={false}>
+        <ShareCardView moment={moment} />
       </View>
     </View>
   );
@@ -110,25 +78,117 @@ const ShareCardHost = forwardRef<ShareCardHandle>(function ShareCardHost(_props,
 
 export default ShareCardHost;
 
+/**
+ * The card itself. A poster, not a screen: one hero number set in the display
+ * face, everything on one left edge, hairlines in place of boxes, and the
+ * accent color kept to three small places (rule, eyebrow, invite code).
+ */
+export function ShareCardView({ moment }: { moment: ShareMoment | null }) {
+  const accent = moment?.accent ?? colors.ringStreakLeader;
+  const stats = moment?.stats?.slice(0, 3) ?? [];
+  return (
+    <View style={styles.card}>
+      <Svg width={W} height={H} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id="sharebg" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#171A22" />
+            <Stop offset="0.55" stopColor={colors.background} />
+          </LinearGradient>
+        </Defs>
+        <Rect width={W} height={H} fill="url(#sharebg)" />
+      </Svg>
+      {moment ? (
+        <>
+          <View style={styles.top}>
+            <View style={styles.lockup}>
+              <AppMark size={24} />
+              <AppText style={styles.brand}>ACCOUNTABUILD</AppText>
+            </View>
+            {moment.groupName ? (
+              <AppText style={styles.group} numberOfLines={1}>{shortName(moment.groupName)}</AppText>
+            ) : null}
+          </View>
+
+          <View style={styles.hero}>
+            {moment.rank ? (
+              <View style={styles.emblem}>
+                <RankEmblem tier={moment.rank.tier} division={moment.rank.division ?? null} size={104} showPips={false} />
+              </View>
+            ) : null}
+            <View style={styles.eyebrowRow}>
+              <View style={[styles.rule, { backgroundColor: accent }]} />
+              <AppText style={[styles.eyebrow, { color: accent }]} numberOfLines={1}>{moment.eyebrow}</AppText>
+            </View>
+            <AppText style={[styles.big, moment.rank ? styles.bigRank : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.3}>
+              {moment.big}
+            </AppText>
+            {moment.title ? <AppText style={styles.title} numberOfLines={2}>{moment.title}</AppText> : null}
+            {moment.sub ? <AppText style={styles.sub} numberOfLines={2}>{moment.sub}</AppText> : null}
+          </View>
+
+          <View>
+            {stats.length ? (
+              <View style={styles.stats}>
+                {stats.map((s, i) => (
+                  <View key={s.label} style={[styles.stat, i > 0 && styles.statDivided]}>
+                    <AppText style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>{s.value}</AppText>
+                    <AppText style={styles.statLabel} numberOfLines={1}>{s.label}</AppText>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <View style={styles.footer}>
+              {moment.inviteCode ? (
+                <View>
+                  <AppText style={styles.inviteLabel}>JOIN WITH CODE</AppText>
+                  <AppText style={[styles.inviteCode, { color: accent }]}>{moment.inviteCode}</AppText>
+                </View>
+              ) : <View />}
+              <AppText style={styles.tag}>Nobody left behind.</AppText>
+            </View>
+          </View>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+/** Cut in JS: Android drops the START of a right-aligned, ellipsized line. */
+function shortName(name: string): string {
+  const n = name.trim().toUpperCase();
+  return n.length > 20 ? `${n.slice(0, 19).trimEnd()}…` : n;
+}
+
+const HAIR = 'rgba(255,255,255,0.10)';
+const PAD = 30;
+
 const styles = StyleSheet.create({
   offscreen: { position: 'absolute', left: -W * 3, top: 0, width: W, height: H },
-  card: { width: W, height: H, backgroundColor: colors.background, overflow: 'hidden', paddingHorizontal: 28, paddingVertical: 36, justifyContent: 'space-between' },
-  glow: { position: 'absolute', width: 420, height: 420, borderRadius: 210, top: 110, left: -30, opacity: 0.14 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  brand: { color: colors.textPrimary, fontSize: 20, fontWeight: '700' },
-  center: { alignItems: 'center' },
-  eyebrow: { fontSize: 14, fontWeight: '800', letterSpacing: 3 },
-  big: { fontSize: 120, lineHeight: 132, fontWeight: '800', marginTop: 8 },
-  title: { color: colors.textPrimary, fontSize: 38, lineHeight: 40, fontFamily: display.extrabold, textTransform: 'uppercase', marginTop: 6, textAlign: 'center' },
-  sub: { color: colors.textSecondary, fontSize: 16, lineHeight: 22, marginTop: 10, textAlign: 'center' },
-  stats: { flexDirection: 'row', gap: 10, marginTop: 22, alignSelf: 'stretch' },
-  stat: { flex: 1, alignItems: 'center', backgroundColor: colors.surface, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 6 },
-  statValue: { color: colors.textPrimary, fontSize: 24, fontWeight: '800' },
-  statLabel: { color: colors.textMuted, fontSize: 10, fontWeight: '700', letterSpacing: 0.4, marginTop: 2, textTransform: 'uppercase' },
-  bottom: { alignItems: 'center', gap: 6 },
-  invite: { alignItems: 'center', borderWidth: 1, borderRadius: 14, paddingHorizontal: 22, paddingVertical: 10, marginVertical: 6 },
-  inviteLabel: { color: colors.textSecondary, fontSize: 11, fontWeight: '800', letterSpacing: 2 },
-  inviteCode: { fontSize: 30, fontWeight: '800', letterSpacing: 6, marginTop: 2 },
-  group: { color: colors.textSecondary, fontSize: 15, fontWeight: '600' },
-  tag: { color: colors.textMuted, fontSize: 14, fontWeight: '600', letterSpacing: 0.5 },
+  card: { width: W, height: H, backgroundColor: colors.background, overflow: 'hidden', paddingHorizontal: PAD, paddingTop: 34, paddingBottom: 30, justifyContent: 'space-between' },
+
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  lockup: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  brand: { color: colors.textPrimary, fontSize: 15, fontFamily: display.bold, letterSpacing: 2.4 },
+  group: { flex: 1, marginLeft: 18, color: colors.textMuted, fontSize: 11, fontFamily: inter.semibold, letterSpacing: 1.6, textAlign: 'right' },
+
+  hero: {},
+  emblem: { alignSelf: 'flex-start', marginBottom: 26, marginLeft: -4 },
+  bigRank: { fontSize: 112, lineHeight: 108, letterSpacing: 0, marginLeft: -2, textTransform: 'uppercase' },
+  eyebrowRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rule: { width: 22, height: 3, borderRadius: 2 },
+  eyebrow: { fontSize: 13, fontFamily: inter.bold, letterSpacing: 3.2 },
+  big: { color: colors.primary, fontSize: 184, lineHeight: 176, fontFamily: display.extrabold, letterSpacing: -2, marginTop: 6, marginLeft: -4, includeFontPadding: false },
+  title: { color: colors.textPrimary, fontSize: 40, lineHeight: 40, fontFamily: display.extrabold, textTransform: 'uppercase', letterSpacing: 0.2, marginTop: 2 },
+  sub: { color: colors.textSecondary, fontSize: 15, lineHeight: 21, fontFamily: inter.regular, marginTop: 10, maxWidth: 270 },
+
+  stats: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: HAIR, paddingVertical: 16 },
+  stat: { flex: 1 },
+  statDivided: { borderLeftWidth: 1, borderLeftColor: HAIR, paddingLeft: 16 },
+  statValue: { color: colors.textPrimary, fontSize: 32, lineHeight: 34, fontFamily: display.bold, includeFontPadding: false },
+  statLabel: { color: colors.textMuted, fontSize: 10, fontFamily: inter.semibold, letterSpacing: 1.4, marginTop: 3, textTransform: 'uppercase' },
+
+  footer: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: HAIR, paddingTop: 16 },
+  inviteLabel: { color: colors.textMuted, fontSize: 10, fontFamily: inter.semibold, letterSpacing: 1.8 },
+  inviteCode: { fontSize: 30, lineHeight: 32, fontFamily: display.bold, letterSpacing: 4, marginTop: 4, includeFontPadding: false },
+  tag: { color: colors.textSecondary, fontSize: 12, fontFamily: inter.medium, letterSpacing: 0.3, marginBottom: 3 },
 });

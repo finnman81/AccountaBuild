@@ -193,7 +193,7 @@ export default function WeekReviewScreen({ route, navigation }: Props) {
     const week = weekNumber(summary.weekId);
     const third =
       myTeamRank && team.length > 1
-        ? { value: `#${myTeamRank} of ${team.length}`, label: 'in group' }
+        ? { value: `#${myTeamRank}`, label: `of ${team.length}` }
         : { value: String(Math.round(summary.minutesDone)), label: 'minutes' };
     void shareRef.current?.share(
       {
