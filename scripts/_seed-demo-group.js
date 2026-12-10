@@ -26,7 +26,7 @@ const DEMO_EMAIL = 'demo.reviewer@munitor.ai';
 const DEMO_PASSWORD = 'Crew-Demo-2026!';
 
 const MEMBERS = [
-  { key: 'reviewer', name: 'Demo Reviewer', email: DEMO_EMAIL, startW: 192, goalW: 182, wk: 4, cal: 5, budget: 2100, style: 'steady' },
+  { key: 'reviewer', name: 'Chris Morgan', email: DEMO_EMAIL, startW: 192, goalW: 182, wk: 4, cal: 5, budget: 2100, style: 'steady' },
   { key: 'alexr', name: 'Alex Rivera', email: 'demo.alexr@munitor.ai', startW: 176, goalW: 168, wk: 5, cal: 6, budget: 1900, style: 'strong' },
   { key: 'samc', name: 'Sam Carter', email: 'demo.samc@munitor.ai', startW: 215, goalW: 200, wk: 4, cal: 5, budget: 2300, style: 'comeback' },
   { key: 'jlee', name: 'Jordan Lee', email: 'demo.jlee@munitor.ai', startW: 158, goalW: 152, wk: 3, cal: 4, budget: 1800, style: 'casual' },
