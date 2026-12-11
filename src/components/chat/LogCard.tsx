@@ -10,7 +10,7 @@ import { useMyUnits } from '../../hooks/useMyUnits';
 
 const QUICK_EMOJIS = ['💪', '🔥'];
 
-const TYPE_ICON: Record<string, string> = { workout: 'dumbbell', calories: 'fire', weight: 'scale-bathroom', photo: 'image-outline' };
+const TYPE_ICON: Record<string, string> = { workout: 'dumbbell', calories: 'fire', weight: 'scale-bathroom', photo: 'image-outline', rest: 'sleep' };
 
 function titleFor(log: GroupLog, units: Units, myUid: string): string {
   const p = log.payload as any;
@@ -29,6 +29,7 @@ function titleFor(log: GroupLog, units: Units, myUid: string): string {
   if (log.type === 'weight') {
     return log.uid === myUid ? formatWeightForUnits(Number(p?.weight), units) : 'Weigh-in logged';
   }
+  if (log.type === 'rest') return 'Rest day';
   return 'Progress photo';
 }
 
@@ -60,7 +61,7 @@ export default function LogCard({ log, name, myUid, onToggleReaction }: Props) {
             collapses to min-content width and letter-wraps the text. */}
         <View style={{ flexShrink: 1 }}>
           <AppText variant="rowTitle" color="primary">{titleFor(log, units, myUid)}</AppText>
-          <AppText variant="rowSubtitle" color="muted">{name} logged a {log.type === 'photo' ? 'photo' : log.type}</AppText>
+          <AppText variant="rowSubtitle" color="muted">{log.type === 'rest' ? `${name} is taking a rest day` : `${name} logged a ${log.type}`}</AppText>
         </View>
       </View>
 

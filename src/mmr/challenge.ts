@@ -14,6 +14,8 @@ export type GroupChallenge = {
   startWeekId: string;
   durationWeeks: number;
   status: 'active' | 'ended';
+  /** Set when the group joined an app-wide featured challenge (config/app.featuredChallenge.id). */
+  eventId?: string | null;
   createdBy: string;
   createdAt?: unknown;
   updatedAt?: unknown;

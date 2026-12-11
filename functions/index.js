@@ -1067,6 +1067,8 @@ exports.checkInOnLog = onDocumentCreated('groups/{groupId}/logs/{logId}', async 
   const log = event.data?.data() || {};
   const uid = String(log.uid || '');
   if (!uid || log.backfilled === true) return;
+  // A rest-day log is a check-in, not a comeback: it doesn't end a rest or post "is back".
+  if (log.type === 'rest') return;
   const now = new Date();
   try {
     const woke = await checkIn.wakeRestingOnLog(db, uid);

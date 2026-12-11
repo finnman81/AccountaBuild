@@ -14,6 +14,8 @@ export async function setGroupChallenge(params: {
   name: string;
   startDate: string; // YYYY-MM-DD chosen by the owner
   durationWeeks: number;
+  /** App-wide featured challenge this joins, if any. */
+  eventId?: string | null;
 }): Promise<void> {
   const startWeekId = weekIdForDate(params.startDate);
   const challenge: GroupChallenge = {
@@ -21,6 +23,7 @@ export async function setGroupChallenge(params: {
     startWeekId,
     durationWeeks: Math.max(1, Math.min(52, Math.round(params.durationWeeks))),
     status: 'active',
+    eventId: params.eventId ?? null,
     createdBy: params.uid,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),

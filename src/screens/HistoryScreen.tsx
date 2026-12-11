@@ -49,6 +49,7 @@ const TYPE_META: Record<string, { icon: string; tint: string; label: (l: GroupLo
     label: (l, units) => formatWeightForUnits(Number(l.payload?.weight) || null, units),
   },
   photo: { icon: 'camera', tint: colors.textSecondary, label: () => 'Progress photo' },
+  rest: { icon: 'sleep', tint: colors.textSecondary, label: () => 'Rest day' },
 };
 
 function ymd(year: number, month: number, day: number): string {
@@ -227,6 +228,8 @@ export default function HistoryScreen({ navigation }: Props) {
                     {types?.has('workout') && <View style={[styles.dot, { backgroundColor: colors.primary }]} />}
                     {types?.has('calories') && <View style={[styles.dot, { backgroundColor: colors.rankGold }]} />}
                     {(types?.has('weight') || types?.has('photo')) && <View style={[styles.dot, { backgroundColor: colors.success }]} />}
+                    {/* Hollow, like the streak row's rest ring: a planned day off. */}
+                    {types?.has('rest') && <View style={[styles.dot, { borderWidth: 1, borderColor: colors.textSecondary }]} />}
                   </View>
                 </View>
               </TouchableOpacity>

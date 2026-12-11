@@ -50,11 +50,15 @@ async function evaluateSocialNudge(db, now = new Date(), { apply = true } = {}) 
 
   // Who logged today, per group, and every member's groups.
   const loggedByGroup = new Map();
+  const restedToday = new Set();
   const groupsOf = new Map();
   for (const g of groups.docs) {
     if (SKIP_GROUPS.has(g.id)) continue;
     const logs = await db.collection('groups').doc(g.id).collection('logs').where('date', '==', today).get();
-    loggedByGroup.set(g.id, new Set(logs.docs.map((d) => String(d.get('uid') || '')).filter(Boolean)));
+    // A rest-day log means "no nudge for me today", but it is not training,
+    // so a rester never shows up as a teammate who "logged today".
+    loggedByGroup.set(g.id, new Set(logs.docs.filter((d) => d.get('type') !== 'rest').map((d) => String(d.get('uid') || '')).filter(Boolean)));
+    logs.docs.forEach((d) => { if (d.get('type') === 'rest' && d.get('uid')) restedToday.add(String(d.get('uid'))); });
     const members = await db.collection('groups').doc(g.id).collection('members').get();
     members.docs.forEach((m) => {
       if (!groupsOf.has(m.id)) groupsOf.set(m.id, []);
@@ -63,6 +67,7 @@ async function evaluateSocialNudge(db, now = new Date(), { apply = true } = {}) 
   }
   const loggedAnywhere = new Set();
   for (const set of loggedByGroup.values()) for (const u of set) loggedAnywhere.add(u);
+  for (const u of restedToday) loggedAnywhere.add(u);
 
   const nameCache = new Map();
   const nameOf = async (uid) => {

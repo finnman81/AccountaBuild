@@ -87,7 +87,7 @@ async function tallyContest(db, contestIn, now = new Date()) {
         const gid = String(g.get('groupId') || g.id);
         const logs = await db.collection(`groups/${gid}/logs`)
           .where('uid', '==', r.id).where('date', '>=', d.joinedYmd).where('date', '<=', until).get();
-        logs.docs.forEach((l) => dates.add(l.get('date')));
+        logs.docs.forEach((l) => { if (l.get('type') !== 'rest') dates.add(l.get('date')); });
       }
       if (dates.size >= qualifyDays) {
         await r.ref.update({ qualified: true, qualifiedAt: FieldValue.serverTimestamp(), logDays: dates.size });

@@ -46,7 +46,7 @@ export type WorkoutType =
   /** Anything the app can't classify — incl. Apple Health 'Other'/custom-named
    * workouts (e.g. manual labor). Better an honest 'Other' than a wrong guess. */
   | 'other';
-export type LogType = 'calories' | 'workout' | 'weight' | 'photo';
+export type LogType = 'calories' | 'workout' | 'weight' | 'photo' | 'rest';
 export type MealType = 'all' | 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
 export type GroupLog = {
@@ -180,6 +180,23 @@ export async function addWeightLog(params: {
       weight: params.weight,
       note: params.note?.trim() || null,
     },
+  });
+}
+
+/**
+ * A rest day: "I'm resting today, on purpose." It tells the group, and it
+ * quiets that day's reminders (the server skips anyone who logged). It is
+ * NOT training: the scorer, streaks and every counter use type allowlists
+ * that leave 'rest' out, so it never earns FP or counts as a workout day.
+ */
+export async function addRestLog(params: { groupId: string; uid: string; date?: string }) {
+  return addLogEverywhere(params.groupId, params.uid, {
+    uid: params.uid,
+    type: 'rest',
+    date: normalizeLogDate(params.date),
+    ts: serverTimestamp(),
+    source: 'self_reported',
+    payload: {},
   });
 }
 

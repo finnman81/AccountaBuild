@@ -63,7 +63,33 @@ function Row({ item, onLog, onOpenEntries }: { item: ChecklistItem; onLog: (t: C
   return content;
 }
 
-export default function TodaysLogCard({ checklist, onLog, onOpenEntries, aside }: { checklist: TodayChecklist; onLog: (t: ChecklistType) => void; onOpenEntries?: (item: ChecklistItem) => void; aside?: React.ReactNode }) {
+/**
+ * Rest day footer. Shown only when nothing is logged yet today (a rest day
+ * after a workout makes no sense), or when today's rest is already logged,
+ * so it can be undone.
+ */
+function RestLine({ resting, onRest, onUndo }: { resting: boolean; onRest: () => void; onUndo: () => void }) {
+  if (resting) {
+    return (
+      <View style={styles.restRow}>
+        <Text style={styles.restText}>Resting today. Your group can see it.</Text>
+        <PressableScale onPress={onUndo} hitSlop={8} accessibilityRole="button" accessibilityLabel="Undo rest day">
+          <Text style={styles.restAction}>Undo</Text>
+        </PressableScale>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.restRow}>
+      <Text style={styles.restText}>Taking the day off?</Text>
+      <PressableScale onPress={onRest} hitSlop={8} accessibilityRole="button" accessibilityLabel="Log a rest day">
+        <Text style={styles.restAction}>Log a rest day</Text>
+      </PressableScale>
+    </View>
+  );
+}
+
+export default function TodaysLogCard({ checklist, onLog, onOpenEntries, aside, rest }: { checklist: TodayChecklist; onLog: (t: ChecklistType) => void; onOpenEntries?: (item: ChecklistItem) => void; aside?: React.ReactNode; rest?: { resting: boolean; onRest: () => void; onUndo: () => void } }) {
   // A row flipping to "logged" (a synced workout landing) eases in instead
   // of snapping: the reshuffle-on-open was the visible part of sync lag.
   const sig = checklist.items.map((i) => `${i.type}:${i.logged ? 1 : 0}:${i.valueLine}`).join('|');
@@ -86,6 +112,12 @@ export default function TodaysLogCard({ checklist, onLog, onOpenEntries, aside }
           </View>
         ))}
       </View>
+      {rest && (rest.resting || checklist.doneCount === 0) ? (
+        <>
+          <View style={styles.divider} />
+          <RestLine {...rest} />
+        </>
+      ) : null}
     </Card>
   );
 }
@@ -105,4 +137,7 @@ const styles = StyleSheet.create({
   editHint: { fontSize: 11, color: colors.textSecondary, fontWeight: '600', marginTop: 2 },
   logBtn: { backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: 20, height: 40, alignItems: 'center', justifyContent: 'center' },
   logBtnText: { ...typography.button, color: colors.onPrimary },
+  restRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12 },
+  restText: { fontSize: 12.5, color: colors.textSecondary },
+  restAction: { fontSize: 12.5, fontWeight: '700', color: colors.primary },
 });

@@ -31,13 +31,15 @@ import NotificationPromptCard from '../components/today/NotificationPromptCard';
 import { ChallengeStartCard, InviteFirstCard } from '../components/today/GrowthCards';
 import InviterPrompt from '../components/today/InviterPrompt';
 import ContestCard from '../components/today/ContestCard';
+import FeaturedChallengeCard from '../components/today/FeaturedChallengeCard';
+import { featuredOpen, subscribeFeaturedChallenge, type FeaturedChallenge } from '../services/featuredChallenge';
 import TargetReviewCard from '../components/today/TargetReviewCard';
 import GoalReachedCard from '../components/today/GoalReachedCard';
 import GoalDeadlineCard from '../components/today/GoalDeadlineCard';
 import SignWeekCard from '../components/today/SignWeekCard';
 import UpdateBanner from '../components/today/UpdateBanner';
 import VacationCard from '../components/today/VacationCard';
-import { deleteGroupLogById } from '../services/logs';
+import { addRestLog, deleteGroupLogById } from '../services/logs';
 import { enqueueSocialPush } from '../services/socialPush';
 import HypePickerSheet from '../components/social/HypePickerSheet';
 import type { Hype } from '../services/hypeCatalog';
@@ -277,6 +279,28 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
     () => buildTodayChecklist({ logs: myLogs, myUid, today, dailyCalorieGoal, units, hidden: hiddenTypes }),
     [myLogs, myUid, today, dailyCalorieGoal, units, hiddenTypes],
   );
+  const [featured, setFeatured] = useState<FeaturedChallenge | null>(null);
+  useEffect(() => subscribeFeaturedChallenge(setFeatured), []);
+  // Today's rest-day log, if any (from any group: logs fan out under one id).
+  const restLog = useMemo(() => myLogs.find((l) => l.type === 'rest' && l.date === today) ?? null, [myLogs, today]);
+  const [restBusy, setRestBusy] = useState(false);
+  const restProps = activeGroupId && myUid
+    ? {
+        resting: !!restLog,
+        onRest: async () => {
+          if (restBusy || restLog) return;
+          setRestBusy(true);
+          try { await addRestLog({ groupId: activeGroupId, uid: myUid, date: today }); } catch { /* non-fatal */ }
+          setRestBusy(false);
+        },
+        onUndo: async () => {
+          if (restBusy || !restLog) return;
+          setRestBusy(true);
+          try { await deleteGroupLogById(restLog.groupId, restLog.id, { tombstone: false }); } catch { /* non-fatal */ }
+          setRestBusy(false);
+        },
+      }
+    : undefined;
   const team = useMemo(
     () => buildTeamToday({ memberUids, publicUsers, canSee, myUid, logs, today, streakRule, pastCutoff, currentWeekId: weekId }),
     [memberUids, publicUsers, canSee, myUid, logs, today, streakRule, pastCutoff, weekId],
@@ -509,7 +533,7 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
           </View>
         );
       })()}
-      <TodaysLogCard checklist={checklist} onLog={onOpenLog ?? (() => {})} onOpenEntries={setEntriesItem} aside={<SyncStatus uid={myUid} />} />
+      <TodaysLogCard checklist={checklist} onLog={onOpenLog ?? (() => {})} onOpenEntries={setEntriesItem} aside={<SyncStatus uid={myUid} />} rest={restProps} />
       <TeamTodayRail team={team} onMemberPress={onOpenMember ?? (() => {})} onMemberLongPress={onCheer} />
       {/* Prompts and promos sit below the log card and team rail. Each loads
           on its own and mounts late; above the log card, every one that
@@ -530,9 +554,20 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
       <SetupChecklistCard />
       {/* Growth: a real group with no challenge gives its admin a "start
           one" prompt. */}
-      {memberUids.length >= 2 && challengeLoaded && !challenge && myGroupItem?.role === 'admin' ? (
-        <ChallengeStartCard groupId={activeGroupId} groupName={groupName} onStart={onOpenChallenge ?? (() => {})} />
-      ) : null}
+      {/* The app-wide challenge (January Lockdown) goes to admins whose group
+          has nothing running. A finished old challenge doesn't block it. It
+          shows for a group of one too: that is the creator flow. While it is
+          offered, it replaces the generic "start one" prompt. */}
+      {(() => {
+        const free = challengeLoaded && (!challenge || challengeInfo?.phase === 'ended');
+        const offer = free && myGroupItem?.role === 'admin' && featuredOpen(featured, today) && challenge?.eventId !== featured?.id;
+        if (offer && featured) {
+          return <FeaturedChallengeCard featured={featured} groupId={activeGroupId} groupName={groupName} uid={myUid} />;
+        }
+        return memberUids.length >= 2 && challengeLoaded && !challenge && myGroupItem?.role === 'admin' ? (
+          <ChallengeStartCard groupId={activeGroupId} groupName={groupName} onStart={onOpenChallenge ?? (() => {})} />
+        ) : null;
+      })()}
       <ContestCard uid={myUid} groupName={groupName} joinCode={myInviteCode} />
       <InviterPrompt
         uid={myUid}
@@ -565,7 +600,7 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
             <Text numberOfLines={1} style={{ color: colors.textPrimary, fontSize: 14, fontWeight: '700' }}>{challenge.name}</Text>
             <Text style={{ color: colors.textMuted, fontSize: 12, marginTop: 1 }}>
               {challengeInfo.phase === 'upcoming'
-                ? 'Starts soon'
+                ? `Starts ${new Date(`${challengeInfo.startDate}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}`
                 : challengeInfo.phase === 'ended'
                   ? 'Ended · view standings'
                   : `Week ${challengeInfo.week} of ${challengeInfo.total}`}
