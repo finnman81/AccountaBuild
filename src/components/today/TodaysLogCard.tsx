@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { Icon } from 'react-native-paper';
 
 import { easeIfChanged } from '../../hooks/useCached';
 import Text from '../ui/Text';
@@ -31,7 +32,7 @@ function StatusCircle({ logged }: { logged: boolean }) {
   return <View style={[styles.circle, styles.dashed]} />;
 }
 
-function Row({ item, onLog, onOpenEntries }: { item: ChecklistItem; onLog: (t: ChecklistType) => void; onOpenEntries?: (item: ChecklistItem) => void }) {
+function Row({ item, resting, onLog, onOpenEntries }: { item: ChecklistItem; resting?: boolean; onLog: (t: ChecklistType) => void; onOpenEntries?: (item: ChecklistItem) => void }) {
   const content = (
     <View style={styles.row}>
       <StatusCircle logged={item.logged} />
@@ -45,8 +46,8 @@ function Row({ item, onLog, onOpenEntries }: { item: ChecklistItem; onLog: (t: C
           <Text style={styles.editHint}>Edit</Text>
         </View>
       ) : (
-        <PressableScale onPress={() => onLog(item.type)} hitSlop={6} style={styles.logBtn} accessibilityRole="button" accessibilityLabel={`Log ${item.title}`}>
-          <Text style={styles.logBtnText}>Log</Text>
+        <PressableScale onPress={() => onLog(item.type)} hitSlop={6} style={[styles.logBtn, resting && styles.quietBtn]} accessibilityRole="button" accessibilityLabel={`Log ${item.title}`}>
+          <Text style={[styles.logBtnText, resting && styles.quietBtnText]}>Log</Text>
         </PressableScale>
       )}
     </View>
@@ -64,26 +65,28 @@ function Row({ item, onLog, onOpenEntries }: { item: ChecklistItem; onLog: (t: C
 }
 
 /**
- * Rest day footer. Shown only when nothing is logged yet today (a rest day
- * after a workout makes no sense), or when today's rest is already logged,
- * so it can be undone.
+ * Rest day row, built like the log rows so it reads as a real choice. Offered
+ * last, only while nothing is logged (a rest day after a workout makes no
+ * sense). Once logged it moves to the top of the card, checked, with Undo.
  */
-function RestLine({ resting, onRest, onUndo }: { resting: boolean; onRest: () => void; onUndo: () => void }) {
-  if (resting) {
-    return (
-      <View style={styles.restRow}>
-        <Text style={styles.restText}>Resting today. Your group can see it.</Text>
-        <PressableScale onPress={onUndo} hitSlop={8} accessibilityRole="button" accessibilityLabel="Undo rest day">
-          <Text style={styles.restAction}>Undo</Text>
-        </PressableScale>
-      </View>
-    );
-  }
+function RestRow({ resting, onRest, onUndo }: { resting: boolean; onRest: () => void; onUndo: () => void }) {
   return (
-    <View style={styles.restRow}>
-      <Text style={styles.restText}>Taking the day off?</Text>
-      <PressableScale onPress={onRest} hitSlop={8} accessibilityRole="button" accessibilityLabel="Log a rest day">
-        <Text style={styles.restAction}>Log a rest day</Text>
+    <View style={styles.row}>
+      <View style={[styles.circle, { backgroundColor: resting ? colors.successTint : colors.surface2 }]}>
+        <Icon source="weather-night" size={16} color={resting ? colors.success : colors.textSecondary} />
+      </View>
+      <View style={{ flex: 1, marginLeft: 12 }}>
+        <Text style={styles.rowTitle}>{resting ? 'Rest day logged' : 'Rest day'}</Text>
+        <Text style={styles.rowSub}>{resting ? 'Your group can see it' : 'Taking the day off?'}</Text>
+      </View>
+      <PressableScale
+        onPress={resting ? onUndo : onRest}
+        hitSlop={6}
+        style={[styles.logBtn, styles.quietBtn]}
+        accessibilityRole="button"
+        accessibilityLabel={resting ? 'Undo rest day' : 'Log a rest day'}
+      >
+        <Text style={[styles.logBtnText, styles.quietBtnText]}>{resting ? 'Undo' : 'Rest'}</Text>
       </PressableScale>
     </View>
   );
@@ -92,7 +95,8 @@ function RestLine({ resting, onRest, onUndo }: { resting: boolean; onRest: () =>
 export default function TodaysLogCard({ checklist, onLog, onOpenEntries, aside, rest }: { checklist: TodayChecklist; onLog: (t: ChecklistType) => void; onOpenEntries?: (item: ChecklistItem) => void; aside?: React.ReactNode; rest?: { resting: boolean; onRest: () => void; onUndo: () => void } }) {
   // A row flipping to "logged" (a synced workout landing) eases in instead
   // of snapping: the reshuffle-on-open was the visible part of sync lag.
-  const sig = checklist.items.map((i) => `${i.type}:${i.logged ? 1 : 0}:${i.valueLine}`).join('|');
+  const resting = !!rest?.resting;
+  const sig = `${resting ? 'rest' : ''}|` + checklist.items.map((i) => `${i.type}:${i.logged ? 1 : 0}:${i.valueLine}`).join('|');
   const prevSig = useRef(sig);
   easeIfChanged(prevSig, sig);
   return (
@@ -101,21 +105,27 @@ export default function TodaysLogCard({ checklist, onLog, onOpenEntries, aside, 
         <Text style={styles.cardLabel}>Today</Text>
         {aside ? <View style={{ flex: 1, alignItems: 'center' }}>{aside}</View> : null}
         <Text style={styles.doneLabel}>
-          {checklist.doneCount} of {checklist.total}
+          {resting && checklist.doneCount === 0 ? 'Rest day' : `${checklist.doneCount} of ${checklist.total}`}
         </Text>
       </View>
       <View style={{ marginTop: 6 }}>
+        {rest && resting ? (
+          <>
+            <RestRow {...rest} />
+            <View style={styles.divider} />
+          </>
+        ) : null}
         {checklist.items.map((item, i) => (
           <View key={item.type}>
             {i > 0 && <View style={styles.divider} />}
-            <Row item={item} onLog={onLog} onOpenEntries={onOpenEntries} />
+            <Row item={item} resting={resting} onLog={onLog} onOpenEntries={onOpenEntries} />
           </View>
         ))}
       </View>
-      {rest && (rest.resting || checklist.doneCount === 0) ? (
+      {rest && !resting && checklist.doneCount === 0 ? (
         <>
           <View style={styles.divider} />
-          <RestLine {...rest} />
+          <RestRow {...rest} />
         </>
       ) : null}
     </Card>
@@ -137,7 +147,6 @@ const styles = StyleSheet.create({
   editHint: { fontSize: 11, color: colors.textSecondary, fontWeight: '600', marginTop: 2 },
   logBtn: { backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: 20, height: 40, alignItems: 'center', justifyContent: 'center' },
   logBtnText: { ...typography.button, color: colors.onPrimary },
-  restRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12 },
-  restText: { fontSize: 12.5, color: colors.textSecondary },
-  restAction: { fontSize: 12.5, fontWeight: '700', color: colors.primary },
+  quietBtn: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.dashedBorder },
+  quietBtnText: { color: colors.primary },
 });
