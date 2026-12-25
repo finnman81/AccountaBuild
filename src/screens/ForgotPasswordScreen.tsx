@@ -27,7 +27,8 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
     setIsSubmitting(true);
     try {
       await resetPassword(email);
-      setMessage('Password reset email sent. Check your inbox.');
+      // Firebase never says whether the address has an account, so neither do we.
+      setMessage('If that email has an account, a link is on its way. Not there in a minute? Check spam for noreply@accountabuild.firebaseapp.com. Only the newest link works.');
     } catch (e) {
       setError('Could not send reset email. Check the email address.');
     } finally {
