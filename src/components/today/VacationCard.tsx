@@ -7,6 +7,7 @@ import AppText from '../ui/AppText';
 import { colors, radius, spacing } from '../../theme';
 import { getVacationState, setVacationForCurrentWeek, type VacationState } from '../../services/vacation';
 import { todayYYYYMMDD } from '../../utils/dates';
+import { usePromptSlot } from './PromptSlot';
 
 const DISMISS_PREFIX = 'vacayPromptDismissed';
 /** Suggest vacation after this many consecutive silent days (incl. today). */
@@ -58,6 +59,8 @@ export default function VacationCard({ uid, myLogDates }: Props) {
     refresh();
   }, [refresh, myLogDates.length]);
 
+  const silent = recentSilentDays(myLogDates);
+  const show = usePromptSlot('vacation', 5, !!state && !state.onVacationThisWeek && !dismissed && silent >= QUIET_DAYS && state.remaining > 0);
   if (!state) return null;
 
   const toggle = async (on: boolean) => {
@@ -75,8 +78,8 @@ export default function VacationCard({ uid, myLogDates }: Props) {
 
   if (state.onVacationThisWeek) {
     return (
-      <View style={[styles.card, styles.active]}>
-        <AppText variant="rowTitle" color="primary">🏖️ Vacation week</AppText>
+      <View style={styles.card}>
+        <AppText variant="rowTitle" color="primary">Vacation week</AppText>
         <AppText variant="rowSubtitle" color="secondary" style={{ marginTop: 2 }}>
           This week can't cost you FP and your streak is safe. Anything you log still counts.
         </AppText>
@@ -96,13 +99,12 @@ export default function VacationCard({ uid, myLogDates }: Props) {
     );
   }
 
-  const silent = recentSilentDays(myLogDates);
-  if (dismissed || silent < QUIET_DAYS || state.remaining <= 0) return null;
+  if (!show) return null;
 
   return (
     <View style={styles.card}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <AppText variant="rowTitle" color="primary">🏖️ On vacation?</AppText>
+        <AppText variant="rowTitle" color="primary">Away this week?</AppText>
         <TouchableOpacity
           onPress={() => {
             setDismissed(true);
@@ -115,11 +117,10 @@ export default function VacationCard({ uid, myLogDates }: Props) {
         </TouchableOpacity>
       </View>
       <AppText variant="rowSubtitle" color="secondary" style={{ marginTop: 2 }}>
-        Quiet few days? Pause this week's scoring so it can't cost you FP or your streak. Anything you do log still
-        counts. {state.remaining} of {2} vacation weeks left this season.
+        Pause scoring and keep your FP and streak. {state.remaining} of 2 vacation weeks left this season.
       </AppText>
       <TouchableOpacity onPress={() => void toggle(true)} style={styles.cta} activeOpacity={0.85} disabled={busy}>
-        <AppText variant="rowSubtitle" style={{ color: colors.onPrimary, fontWeight: '700' }}>Turn on vacation mode</AppText>
+        <AppText variant="button" style={{ color: colors.onPrimary }}>Turn on vacation mode</AppText>
       </TouchableOpacity>
     </View>
   );
@@ -130,11 +131,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.tile,
     borderWidth: 1,
-    borderColor: 'rgba(103,183,220,0.35)',
+    borderColor: colors.borderCard,
     padding: spacing.base,
     marginBottom: spacing.base,
   },
-  active: { borderColor: 'rgba(103,183,220,0.6)' },
   cta: {
     marginTop: spacing.sm,
     backgroundColor: colors.primary,

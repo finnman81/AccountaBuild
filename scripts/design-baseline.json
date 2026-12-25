@@ -1,0 +1,347 @@
+{
+ "src/components/auth/SocialAuthButtons.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 3
+ },
+ "src/components/challenge/ChallengeDial.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/components/charts/SimpleLineChart.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 2
+ },
+ "src/components/chat/LogCard.tsx": {
+  "fontSize": 0,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/components/chat/MilestoneCard.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/components/goals/WeightGoalForm.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/components/group/GroupCard.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/components/group/MemberDetailCard.tsx": {
+  "fontSize": 0,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/components/group/MemberStatusCard.tsx": {
+  "fontSize": 0,
+  "radius": 3,
+  "hex": 0
+ },
+ "src/components/log/LogComposer.tsx": {
+  "fontSize": 2,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/components/log/RulerDial.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/components/mmr/BadgeCelebrationWatcher.tsx": {
+  "fontSize": 2,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/components/mmr/FirstLogCelebration.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/components/mmr/FpExplainerSheet.tsx": {
+  "fontSize": 0,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/components/mmr/FpGainOverlay.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/components/mmr/StreakCelebration.tsx": {
+  "fontSize": 2,
+  "radius": 2,
+  "hex": 2
+ },
+ "src/components/onboarding/WelcomeHeroCard.tsx": {
+  "fontSize": 0,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/components/share/ShareCard.tsx": {
+  "fontSize": 6,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/components/social/HypePickerSheet.tsx": {
+  "fontSize": 1,
+  "radius": 2,
+  "hex": 0
+ },
+ "src/components/today/ContestCard.tsx": {
+  "fontSize": 9,
+  "radius": 2,
+  "hex": 0
+ },
+ "src/components/today/GoalDeadlineCard.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/components/today/GoalReachedCard.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/components/today/GroupSwitcherSheet.tsx": {
+  "fontSize": 0,
+  "radius": 2,
+  "hex": 0
+ },
+ "src/components/today/GrowthCards.tsx": {
+  "fontSize": 4,
+  "radius": 2,
+  "hex": 0
+ },
+ "src/components/today/InviterPrompt.tsx": {
+  "fontSize": 4,
+  "radius": 2,
+  "hex": 0
+ },
+ "src/components/today/LeaderboardPreviewCard.tsx": {
+  "fontSize": 2,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/components/today/LockdownCard.tsx": {
+  "fontSize": 3,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/components/today/NotificationPromptCard.tsx": {
+  "fontSize": 3,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/components/today/SetupChecklistCard.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/components/today/SyncStatus.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/components/today/TargetReviewCard.tsx": {
+  "fontSize": 1,
+  "radius": 1,
+  "hex": 1
+ },
+ "src/components/today/TodayEntriesSheet.tsx": {
+  "fontSize": 0,
+  "radius": 2,
+  "hex": 0
+ },
+ "src/components/today/TodayHeader.tsx": {
+  "fontSize": 2,
+  "radius": 1,
+  "hex": 1
+ },
+ "src/components/today/TodaysLogCard.tsx": {
+  "fontSize": 2,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/components/today/UpdateBanner.tsx": {
+  "fontSize": 1,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/components/today/WeeklyRecapBanner.tsx": {
+  "fontSize": 2,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/components/today/WhatsNewModal.tsx": {
+  "fontSize": 0,
+  "radius": 3,
+  "hex": 0
+ },
+ "src/components/today/YearRecapCard.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/components/ui/AppMark.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 2
+ },
+ "src/components/ui/AvatarStatusChip.tsx": {
+  "fontSize": 0,
+  "radius": 2,
+  "hex": 0
+ },
+ "src/components/ui/BadgeMedallion.tsx": {
+  "fontSize": 1,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/components/ui/GlowBackground.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/components/ui/HibernationPod.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 21
+ },
+ "src/components/ui/LogActionSheet.tsx": {
+  "fontSize": 0,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/components/ui/SegmentedControl.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 2
+ },
+ "src/components/ui/TimePicker.tsx": {
+  "fontSize": 1,
+  "radius": 2,
+  "hex": 0
+ },
+ "src/navigation/TabsNavigator.tsx": {
+  "fontSize": 0,
+  "radius": 1,
+  "hex": 1
+ },
+ "src/screens/ActivityScreen.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/screens/ChallengeScreen.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/screens/DesignShowcase.tsx": {
+  "fontSize": 1,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/screens/GroupChatScreen.tsx": {
+  "fontSize": 0,
+  "radius": 2,
+  "hex": 0
+ },
+ "src/screens/HealthSettingsScreen.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/screens/HibernationScreen.tsx": {
+  "fontSize": 0,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/screens/HistoryScreen.tsx": {
+  "fontSize": 0,
+  "radius": 2,
+  "hex": 0
+ },
+ "src/screens/IssuesScreen.tsx": {
+  "fontSize": 0,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/screens/JoinGroupScreen.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/screens/LeaderboardScreen.tsx": {
+  "fontSize": 3,
+  "radius": 0,
+  "hex": 0
+ },
+ "src/screens/MMRGoalsScreen.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/screens/MemberDetailScreen.tsx": {
+  "fontSize": 1,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/screens/MyStatsScreen.tsx": {
+  "fontSize": 1,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/screens/NotificationsScreen.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 2
+ },
+ "src/screens/ProgressScreen.tsx": {
+  "fontSize": 0,
+  "radius": 2,
+  "hex": 2
+ },
+ "src/screens/RankUpScreen.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 4
+ },
+ "src/screens/TodayScreen.tsx": {
+  "fontSize": 6,
+  "radius": 3,
+  "hex": 0
+ },
+ "src/screens/WeekReviewScreen.tsx": {
+  "fontSize": 8,
+  "radius": 3,
+  "hex": 0
+ },
+ "src/screens/YearRecapScreen.tsx": {
+  "fontSize": 4,
+  "radius": 1,
+  "hex": 1
+ },
+ "src/screens/onboarding/OnboardingGoalsScreen.tsx": {
+  "fontSize": 0,
+  "radius": 1,
+  "hex": 0
+ },
+ "src/screens/onboarding/OnboardingRecommendedScreen.tsx": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 1
+ },
+ "src/services/badgeCatalog.ts": {
+  "fontSize": 0,
+  "radius": 0,
+  "hex": 20
+ }
+}

@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, Linking } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity, Alert, Linking, Platform } from 'react-native';
 import { Icon } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -9,6 +9,7 @@ import { AuthContext } from '../store/AuthContext';
 import { getNotifLevelSettings } from '../services/appSettings';
 import { deleteMyAccount } from '../services/accountDeletion';
 import { SUPPORT_EMAIL } from './LegalScreen';
+import { APP_STORE_REVIEW_URL } from '../constants/links';
 import AppText from '../components/ui/AppText';
 import { colors, radius, spacing } from '../theme';
 
@@ -131,6 +132,9 @@ export default function SettingsScreen() {
             value={SUPPORT_EMAIL}
             onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => {})}
           />
+          {Platform.OS === 'ios' ? (
+            <NavRow title="Rate AccountaBuild" onPress={() => void Linking.openURL(APP_STORE_REVIEW_URL).catch(() => {})} />
+          ) : null}
           <NavRow title="Terms & Privacy" onPress={() => nav.navigate('Legal')} divider={false} />
         </View>
 

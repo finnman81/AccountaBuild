@@ -51,10 +51,11 @@ export default function TeamTodayRail({ team, onMemberPress, onMemberLongPress }
   const sig = team.members.map((m) => `${m.uid}:${m.status}:${m.streakDays}`).join('|');
   const prevSig = useRef(sig);
   easeIfChanged(prevSig, sig);
+  if (team.total === 0) return null;
   return (
     <View style={{ marginTop: 20 }}>
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>TEAM TODAY</Text>
+        <Text style={styles.eyebrow}>Team today</Text>
         <Text style={styles.count}>
           {team.loggedCount} of {team.total} in
         </Text>
@@ -70,7 +71,7 @@ export default function TeamTodayRail({ team, onMemberPress, onMemberLongPress }
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  eyebrow: { ...typography.eyebrow, color: colors.textMuted },
+  eyebrow: { ...typography.cardTitle, color: colors.textPrimary },
   count: { ...typography.chip, color: colors.success },
   cell: { width: 64, alignItems: 'center' },
   name: { fontSize: 11, fontWeight: '600', color: colors.textPrimary, marginTop: 6 },

@@ -9,6 +9,7 @@ import { AuthContext } from '../../store/AuthContext';
 import { registerPushToken } from '../../services/pushTokens';
 import { syncNotifPrefsToServer } from '../../services/appSettings';
 import { colors } from '../../theme/colors';
+import { usePromptSlot } from './PromptSlot';
 
 const SNOOZE_PREFIX = 'notifPromptSnoozedUntil';
 const SNOOZE_DAYS = 3;
@@ -60,7 +61,8 @@ export default function NotificationPromptCard() {
     return () => sub.remove();
   }, [uid, refresh]);
 
-  if (!uid || granted !== false || snoozed !== false) return null;
+  const show = usePromptSlot('notifications', 3, !!uid && granted === false && snoozed === false);
+  if (!show || !uid) return null;
 
   const turnOn = async () => {
     try {
@@ -109,9 +111,9 @@ export default function NotificationPromptCard() {
 const styles = StyleSheet.create({
   wrap: {
     backgroundColor: colors.surface,
-    borderRadius: 16,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.primary,
+    borderColor: colors.borderCard,
     padding: 16,
     marginBottom: 16,
   },

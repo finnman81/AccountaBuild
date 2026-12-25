@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Share } from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { Button, Dialog, Portal, Snackbar, Icon } from 'react-native-paper';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -8,6 +8,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import * as Clipboard from 'expo-clipboard';
 
+import InviteSeats, { useInviteSeats } from '../components/social/InviteSeats';
+import { sendInvite, textInvite } from '../services/invites';
 import AppText from '../components/ui/AppText';
 import PrimaryButton from '../components/ui/PrimaryButton';
 import GroupCard from '../components/group/GroupCard';
@@ -16,7 +18,7 @@ import ErrorState from '../components/state/ErrorState';
 import { GroupsStackParamList } from '../navigation/types';
 import type { RootStackParamList } from '../navigation/types';
 import { AuthContext } from '../store/AuthContext';
-import { buildInviteMessage, inviteCodeOf, leaveGroup, subscribeMyGroups, UserGroupListItem } from '../services/groups';
+import { inviteCodeOf, leaveGroup, subscribeMyGroups, UserGroupListItem } from '../services/groups';
 import { useActiveGroup } from '../store/ActiveGroupContext';
 import { useGroupsOverview } from '../hooks/useGroupsOverview';
 import { getHydrated } from '../services/hydrationCache';
@@ -27,7 +29,7 @@ type Props = NativeStackScreenProps<GroupsStackParamList, 'GroupList'>;
 
 export default function GroupListScreen({ navigation }: Props) {
   const rootNav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { user, logout } = useContext(AuthContext);
+  const { user } = useContext(AuthContext);
   const { activeGroupId, setActiveGroupId } = useActiveGroup();
   // Seeded from the same cache ActiveGroupContext keeps, so the tab never
   // shows skeletons for groups it already knows.
@@ -76,6 +78,7 @@ export default function GroupListScreen({ navigation }: Props) {
   );
   // The member's own code when they have one, so the join is credited to them.
   const inviteCode = inviteCodeOf(inviteGroup);
+  const seats = useInviteSeats(user?.uid, inviteGroup?.groupId);
 
   const openGroup = (g: UserGroupListItem) => {
     void setActiveGroupId(g.groupId);
@@ -106,13 +109,9 @@ export default function GroupListScreen({ navigation }: Props) {
     setSnack(invitable.length > 1 ? `${inviteGroup.name} code copied` : 'Join code copied');
   };
 
-  const shareInvite = async () => {
-    if (!inviteGroup || !inviteCode) return;
-    try {
-      await Share.share({ message: buildInviteMessage(inviteGroup.name, inviteCode) });
-    } catch {
-      /* user dismissed the sheet */
-    }
+  const invite = async (send: typeof sendInvite) => {
+    if (!user || !inviteGroup || !inviteCode) return;
+    await send({ uid: user.uid, groupId: inviteGroup.groupId, groupName: inviteGroup.name, code: inviteCode });
   };
 
   return (
@@ -136,10 +135,10 @@ export default function GroupListScreen({ navigation }: Props) {
         <AppText variant="pageTitle" color="primary" style={styles.title}>Groups</AppText>
 
         <View style={styles.actions}>
-          <PrimaryButton onPress={() => navigation.navigate('CreateGroup')} style={styles.actionBtn} icon="plus">
+          <PrimaryButton secondary mode={groups.length ? 'outlined' : 'contained'} onPress={() => navigation.navigate('CreateGroup')} style={styles.actionBtn} icon="plus">
             Create group
           </PrimaryButton>
-          <PrimaryButton secondary onPress={() => navigation.navigate('JoinGroup')} style={styles.actionBtn} icon="account-multiple-plus-outline">
+          <PrimaryButton secondary mode="outlined" onPress={() => navigation.navigate('JoinGroup')} style={styles.actionBtn} icon="account-multiple-plus-outline">
             Join with code
           </PrimaryButton>
         </View>
@@ -171,12 +170,12 @@ export default function GroupListScreen({ navigation }: Props) {
 
         {inviteGroup?.joinCode ? (
           <View style={styles.inviteCard}>
-            <AppText variant="rowTitle" color="primary" style={{ textAlign: 'center' }}>Accountability works better together</AppText>
-            <AppText variant="rowSubtitle" color="muted" style={styles.inviteSub}>
-              {invitable.length > 1
-                ? `Invite a friend to ${inviteGroup.name}. Streaks last longer when someone's watching.`
-                : "Invite a friend with your join code. Streaks last longer when someone's watching."}
-            </AppText>
+            <View>
+              <AppText variant="cardTitle" color="primary">Bring your five</AppText>
+              <AppText variant="body" color="secondary" style={styles.inviteSub}>
+                {`Fill your seats in ${inviteGroup.name}. When someone joins, you both get a streak freeze.`}
+              </AppText>
+            </View>
             {invitable.length > 1 ? (
               <View style={styles.pickRow}>
                 {invitable.map((g) => {
@@ -198,20 +197,20 @@ export default function GroupListScreen({ navigation }: Props) {
                 })}
               </View>
             ) : null}
+            {user && inviteCode ? (
+              <InviteSeats uid={user.uid} groupId={inviteGroup.groupId} groupName={inviteGroup.name} code={inviteCode} filled={seats.filled} joined={seats.joined} />
+            ) : null}
             <TouchableOpacity onPress={copyCode} activeOpacity={0.8} style={styles.codePill}>
               <AppText variant="rowTitle" color="primary" style={styles.codeText}>{inviteCode}</AppText>
               <Icon source="content-copy" size={16} color={colors.textSecondary} />
             </TouchableOpacity>
-            <TouchableOpacity onPress={shareInvite} activeOpacity={0.85} style={styles.shareBtn}>
-              <Icon source="share-variant" size={16} color={colors.onPrimary} />
-              <AppText variant="rowSubtitle" style={{ color: colors.onPrimary, fontWeight: '700' }}>Share invite</AppText>
+            <PrimaryButton onPress={() => void invite(textInvite)} style={styles.shareBtn}>Text a friend</PrimaryButton>
+            <TouchableOpacity onPress={() => void invite(sendInvite)} style={styles.linkBtn} accessibilityRole="button">
+              <AppText variant="cardLabel" color="secondary">Share the link another way</AppText>
             </TouchableOpacity>
           </View>
         ) : null}
 
-        <TouchableOpacity onPress={logout} style={styles.signOut}>
-          <AppText variant="rowSubtitle" color="muted">Sign out</AppText>
-        </TouchableOpacity>
       </ScrollView>
 
       <Snackbar visible={!!snack} onDismiss={() => setSnack(null)} duration={2000}>
@@ -223,6 +222,7 @@ export default function GroupListScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
+  linkBtn: { alignItems: 'center', paddingVertical: spacing.sm },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xxl },
   title: { marginBottom: spacing.base },
   actions: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.lg },
@@ -231,16 +231,13 @@ const styles = StyleSheet.create({
   list: { gap: spacing.base },
   inviteCard: {
     marginTop: spacing.lg,
-    borderWidth: 1.5,
-    borderColor: colors.dashedBorder,
-    borderStyle: 'dashed',
-    borderRadius: radius.tile,
+    backgroundColor: colors.surfaceHero,
+    borderRadius: radius.card,
     padding: spacing.base,
-    alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.base,
   },
-  inviteSub: { textAlign: 'center', lineHeight: 18 },
-  pickRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm },
+  inviteSub: { lineHeight: 21, marginTop: 4 },
+  pickRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   pick: {
     maxWidth: '100%',
     paddingHorizontal: spacing.md,
@@ -259,19 +256,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
     paddingHorizontal: spacing.base,
     paddingVertical: spacing.sm,
-    marginTop: spacing.xs,
+    alignSelf: 'flex-start',
   },
   codeText: { fontFamily: 'monospace', letterSpacing: 2 },
-  shareBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    alignSelf: 'stretch',
-    backgroundColor: colors.primary,
-    borderRadius: radius.button,
-    paddingVertical: spacing.md,
-    marginTop: spacing.sm,
-  },
-  signOut: { alignItems: 'center', marginTop: spacing.xl, paddingVertical: spacing.sm },
+  shareBtn: { alignSelf: 'stretch' },
 });

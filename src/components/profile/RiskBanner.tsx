@@ -1,10 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
-import Card from '../ui/Card';
-import Text from '../ui/Text';
-import { colors } from '../../theme/colors';
-import { spacing } from '../../theme/spacing';
-import { radius } from '../../theme/radius';
+import AppText from '../ui/AppText';
 import type { MmrState } from '../../services/mmrState';
 import type { MmrWeeklySummary } from '../../services/mmrWeekly';
 import type { MmrProjection } from '../../services/mmrProjection';
@@ -17,6 +12,7 @@ type Props = {
   projection?: MmrProjection | null;
 };
 
+/** One plain line inside the week card, only when the rank could really drop. */
 export default function RiskBanner({ mmrState, latestWeekly, projection }: Props) {
   const risk = React.useMemo(() => {
     if (!mmrState) return null;
@@ -39,57 +35,6 @@ export default function RiskBanner({ mmrState, latestWeekly, projection }: Props
     });
   }, [latestWeekly?.missedWeek, mmrState, projection?.A_total]);
 
-  if (!risk || risk.level === 'none') {
-    // Show shield badge if safe
-    if (mmrState?.tierShieldWeeksRemaining && mmrState.tierShieldWeeksRemaining > 0) {
-      return (
-        <Card flush>
-          <Card.Content>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: spacing.sm,
-                padding: spacing.sm,
-                borderRadius: radius.tile,
-                backgroundColor: colors.surface2,
-                borderWidth: 1,
-                borderColor: 'rgba(255, 255, 255, 0.04)',
-              }}
-            >
-              <Text style={{ color: colors.textMuted }}>🛡️</Text>
-              <Text variant="bodySmall" style={{ color: colors.textMuted }}>
-                Shield active
-              </Text>
-            </View>
-          </Card.Content>
-        </Card>
-      );
-    }
-    return null;
-  }
-
-  // Show demotion risk warning
-  return (
-    <Card flush>
-      <Card.Content>
-        <View
-          style={{
-            padding: spacing.md,
-            borderRadius: radius.tile,
-            backgroundColor: colors.danger + '15',
-            borderWidth: 1,
-            borderColor: colors.danger + '40',
-          }}
-        >
-          <Text variant="titleSmall" style={{ color: colors.danger, fontWeight: '600', marginBottom: spacing.xs }}>
-            Demotion risk
-          </Text>
-          <Text variant="bodySmall" style={{ color: colors.textPrimary }}>
-            {risk.message}
-          </Text>
-        </View>
-      </Card.Content>
-    </Card>
-  );
+  if (!risk || risk.level === 'none') return null;
+  return <AppText variant="body" color="danger" style={{ lineHeight: 21 }}>{risk.message}</AppText>;
 }

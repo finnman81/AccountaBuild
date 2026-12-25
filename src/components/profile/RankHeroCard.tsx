@@ -1,126 +1,64 @@
 import React, { useMemo } from 'react';
-import { View, TouchableOpacity } from 'react-native';
-import { Button } from 'react-native-paper';
-import Card from '../ui/Card';
-import Text from '../ui/Text';
-import RankBadge from '../mmr/RankBadge';
-import ProgressBar from '../ui/ProgressBar';
+import { StyleSheet, View } from 'react-native';
+
 import AnimatedNumber from '../ui/AnimatedNumber';
-import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
-import { spacing } from '../../theme/spacing';
-import { radius } from '../../theme/radius';
+import AppText from '../ui/AppText';
+import PressableScale from '../ui/PressableScale';
+import ProgressBar from '../ui/ProgressBar';
+import RankEmblem from '../ui/RankEmblem';
+import { BANDS, bandForMMR } from '../../mmr/ranks';
 import type { MmrState } from '../../services/mmrState';
-import { bandForMMR, mpForMMR, BANDS } from '../../mmr/ranks';
+import { colors, spacing, typography } from '../../theme';
 
-type Props = {
-  mmrState: MmrState | null;
-  onPress?: () => void;
-  onViewLeaderboard?: () => void;
-};
+const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 
-export default function RankHeroCard({ mmrState, onPress, onViewLeaderboard }: Props) {
-  const { rankLabel, progressToNext, nextDivisionLabel, inBand, bandSize, toNext } = useMemo(() => {
-    if (!mmrState) {
-      return { rankLabel: 'Unranked', progressToNext: 0, nextDivisionLabel: null, inBand: 0, bandSize: 0, toNext: 0 };
-    }
-
-    const div = mmrState.rankDivision;
-    const roman = div === 1 ? 'I' : div === 2 ? 'II' : div === 3 ? 'III' : div === 4 ? 'IV' : '';
-    const tier = mmrState.rankTier;
-    const rankLabel = div ? `${tier} ${roman}` : tier;
-
-    // Calculate progress to next division
-    const currentBand = bandForMMR(mmrState.mmr);
-    const mp = mpForMMR(mmrState.mmr, currentBand);
-    const progressToNext = mp / 100;
-
-    // Find next division
-    const currentBandIndex = BANDS.findIndex(
-      (b) => b.tier === currentBand.tier && b.division === currentBand.division && b.min === currentBand.min
-    );
-    const nextBand = currentBandIndex >= 0 && currentBandIndex < BANDS.length - 1 ? BANDS[currentBandIndex + 1] : null;
-    const nextDivisionLabel = nextBand
-      ? nextBand.division
-        ? `${nextBand.tier} ${nextBand.division === 1 ? 'I' : nextBand.division === 2 ? 'II' : nextBand.division === 3 ? 'III' : 'IV'}`
-        : nextBand.tier
-      : null;
-
-    // FP *within this rank* rather than the lifetime total: "27 / 200" answers
-    // "how close am I?" at a glance, which is what the bar underneath is
-    // already showing. The lifetime number is still on the Leaderboard.
-    // Master/Challenger have no ceiling, so fall back to the total there.
-    const inBand = Math.max(0, Math.round(mmrState.mmr - currentBand.min));
-    const bandSize = Number.isFinite(currentBand.max) ? Math.round(currentBand.max - currentBand.min) + 1 : 0;
-    const toNext = bandSize > 0 ? Math.max(0, bandSize - inBand) : 0;
-
-    return { rankLabel, progressToNext, nextDivisionLabel, inBand, bandSize, toNext };
+/** Rank, the way Today shows it: the page's headline, straight on the page. Tap for details. */
+export default function RankHeroCard({ mmrState, onPress }: { mmrState: MmrState | null; onPress: () => void }) {
+  const view = useMemo(() => {
+    if (!mmrState) return null;
+    const band = bandForMMR(mmrState.mmr);
+    const i = BANDS.indexOf(band);
+    const next = i >= 0 && i < BANDS.length - 1 ? BANDS[i + 1]! : null;
+    const size = Number.isFinite(band.max) ? band.max - band.min + 1 : 0;
+    const inBand = Math.max(0, mmrState.mmr - band.min);
+    return {
+      label: `${mmrState.rankTier}${mmrState.rankDivision ? ` ${ROMAN[mmrState.rankDivision]}` : ''}`,
+      progress: size > 0 ? inBand / size : 1,
+      next: next && size > 0 ? `${Math.max(0, Math.ceil(size - inBand))} to ${next.tier}${next.division ? ` ${ROMAN[next.division]}` : ''}` : null,
+    };
   }, [mmrState]);
 
-  if (!mmrState) {
-    return (
-      <Card tier="hero" flush>
-        <Card.Content>
-          <Text variant="bodyMedium" style={{ color: colors.textMuted }}>
-            Loading rank
-          </Text>
-        </Card.Content>
-      </Card>
-    );
-  }
+  if (!mmrState || !view) return <View style={styles.wrap} />;
+  const freezes = mmrState.streakFreezes ?? 0;
+  const shield = mmrState.tierShieldWeeksRemaining ?? 0;
+  const kept = [
+    freezes > 0 ? `${freezes} streak freeze${freezes === 1 ? '' : 's'}` : null,
+    shield > 0 ? 'Rank shield on' : null,
+  ].filter(Boolean);
 
   return (
-    <Card tier="hero" flush>
-      <Card.Content>
-        <TouchableOpacity
-          onPress={onPress}
-          activeOpacity={onPress ? 0.7 : 1}
-          disabled={!onPress}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
-        >
-          {/* Left: Rank Emblem */}
-          <RankBadge tier={mmrState.rankTier} size={48} />
-
-          {/* Center: Rank Info */}
-          <View style={{ flex: 1, gap: spacing.xs }}>
-            <Text style={{ ...typography.cardTitle, fontSize: 28, lineHeight: 30, color: colors.textPrimary }}>
-              {rankLabel}
-            </Text>
-            <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
-              {bandSize > 0 ? (
-                <>
-                  <AnimatedNumber value={inBand} /> / {bandSize} FP
-                </>
-              ) : (
-                <>
-                  <AnimatedNumber value={mmrState.mmr} /> FP
-                </>
-              )}
-              {(mmrState.streakFreezes ?? 0) > 0 ? `  •  🧊×${mmrState.streakFreezes}` : ''}
-            </Text>
-            {nextDivisionLabel && (
-              <View style={{ marginTop: spacing.xs }}>
-                <ProgressBar progress={progressToNext} height={6} />
-                <Text variant="labelSmall" style={{ color: colors.textMuted, marginTop: 4 }}>
-                  {toNext > 0 ? `${toNext} FP to ${nextDivisionLabel}` : `Progress to ${nextDivisionLabel}`}
-                </Text>
-              </View>
-            )}
-          </View>
-
-          {/* Right: CTA */}
-          {onViewLeaderboard && (
-            <Button
-              mode="outlined"
-              compact
-              onPress={onViewLeaderboard}
-              style={{ borderRadius: radius.button }}
-            >
-              Leaderboard
-            </Button>
-          )}
-        </TouchableOpacity>
-      </Card.Content>
-    </Card>
+    <PressableScale onPress={onPress} style={styles.wrap} accessibilityRole="button" accessibilityLabel={`${view.label}, rank details`}>
+      <View style={styles.title}>
+        <RankEmblem tier={mmrState.rankTier} inline size={30} />
+        <AppText variant="displayTitle" color="primary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ flexShrink: 1 }}>
+          {view.label}
+        </AppText>
+      </View>
+      <ProgressBar progress={view.progress} height={6} backgroundColor={colors.track} />
+      <View style={styles.line}>
+        <View style={{ flexDirection: 'row', gap: 5 }}>
+          <AnimatedNumber value={Math.round(mmrState.mmr)} style={[typography.stat, { color: colors.onWash }]} />
+          <AppText variant="stat" style={{ color: colors.onWash }}>FP</AppText>
+        </View>
+        {view.next ? <AppText variant="stat" style={{ color: colors.onWash }}>{view.next}</AppText> : null}
+      </View>
+      {kept.length ? <AppText variant="cardLabel" style={{ color: colors.onWash }}>{kept.join('. ')}</AppText> : null}
+    </PressableScale>
   );
 }
+
+const styles = StyleSheet.create({
+  wrap: { minHeight: 96, gap: spacing.sm },
+  title: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  line: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+});

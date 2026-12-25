@@ -18,7 +18,9 @@ import { inviteCodeOf, subscribeMyGroupMeta } from '../services/groups';
 import { subscribeUnreadActivityCount } from '../services/activity';
 import { useMyUnits } from '../hooks/useMyUnits';
 import { useYesterdayFp } from '../hooks/useYesterdayFp';
+import { todayVerdict } from '../viewmodels/verdict';
 import { buildLeaderboardPreview, buildTeamToday, buildTodayChecklist, type ChecklistType } from '../viewmodels/today';
+import RankWash from '../components/rank/RankWash';
 import TodayHeader from '../components/today/TodayHeader';
 import FpExplainerSheet from '../components/mmr/FpExplainerSheet';
 import TodaysLogCard from '../components/today/TodaysLogCard';
@@ -27,11 +29,14 @@ import TeamTodayRail from '../components/today/TeamTodayRail';
 import LeaderboardPreviewCard from '../components/today/LeaderboardPreviewCard';
 import WeeklyRecapBanner from '../components/today/WeeklyRecapBanner';
 import SetupChecklistCard from '../components/today/SetupChecklistCard';
+import JanuaryGoalCard from '../components/today/JanuaryGoalCard';
 import NotificationPromptCard from '../components/today/NotificationPromptCard';
 import { ChallengeStartCard, InviteFirstCard } from '../components/today/GrowthCards';
 import InviterPrompt from '../components/today/InviterPrompt';
 import ContestCard from '../components/today/ContestCard';
-import FeaturedChallengeCard from '../components/today/FeaturedChallengeCard';
+import LockdownCard from '../components/today/LockdownCard';
+import { PromptSlotProvider } from '../components/today/PromptSlot';
+import YearRecapCard from '../components/today/YearRecapCard';
 import { featuredOpen, subscribeFeaturedChallenge, type FeaturedChallenge } from '../services/featuredChallenge';
 import TargetReviewCard from '../components/today/TargetReviewCard';
 import GoalReachedCard from '../components/today/GoalReachedCard';
@@ -45,7 +50,7 @@ import HypePickerSheet from '../components/social/HypePickerSheet';
 import type { Hype } from '../services/hypeCatalog';
 import { fetchGroupWeekDeltas } from '../services/publicUsers';
 import { recomputeMyMmr } from '../services/mmrRecompute';
-import { DEFAULT_TZ, isoWeekIdInTz } from '../mmr/time';
+import { DEFAULT_TZ, isoWeekDatesInTz, isoWeekIdInTz } from '../mmr/time';
 import { notifyLogsChanged } from '../services/fpEvents';
 import { getCachedDisplayName, getCachedGroupName, rememberDisplayName, rememberGroupName } from '../services/profileCache';
 import { getHydrated, setHydrated } from '../services/hydrationCache';
@@ -110,6 +115,7 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
   // Don't offer "Start a group challenge" until we KNOW there isn't one: the
   // card used to flash in BPM over a running Winter Arc while it loaded.
   const [challengeLoaded, setChallengeLoaded] = useState(false);
+  const [challengeLive, setChallengeLive] = useState(false); // from the server, not the cache
   useEffect(() => {
     if (!activeGroupId) { setChallenge(null); return; }
     // Last-known challenge paints instantly (and counts as loaded); live replaces it.
@@ -117,9 +123,11 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
     const cached = getHydrated<GroupChallenge | null>(key);
     setChallenge(cached ?? null);
     setChallengeLoaded(cached !== undefined);
+    setChallengeLive(false);
     return subscribeGroupChallenge(activeGroupId, (c) => {
       setChallenge(c);
       setChallengeLoaded(true);
+      setChallengeLive(true);
       setHydrated(key, c);
     });
   }, [activeGroupId]);
@@ -279,8 +287,30 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
     () => buildTodayChecklist({ logs: myLogs, myUid, today, dailyCalorieGoal, units, hidden: hiddenTypes }),
     [myLogs, myUid, today, dailyCalorieGoal, units, hiddenTypes],
   );
-  const [featured, setFeatured] = useState<FeaturedChallenge | null>(null);
+  // The public copy is the goal in force this week (a January goal lands Monday).
+  const myWeeklyGoal = publicUsers[myUid]?.workoutsPerWeek;
+  // One line that reads the day, from what this member tracks.
+  const verdict = useMemo(() => {
+    if (!myLogs.length && !myLogsLive) return null; // unknown, not "nothing logged"
+    const week = isoWeekDatesInTz(weekId, DEFAULT_TZ);
+    const workoutsOn = (myGoals?.workouts?.status ?? 'active') === 'active';
+    return todayVerdict({
+      items: checklist.items,
+      resting: myLogs.some((l) => l.type === 'rest' && l.date === today),
+      workoutsDone: new Set(myLogs.filter((l) => l.type === 'workout' && week.includes(l.date)).map((l) => l.date)).size,
+      workoutsTarget: workoutsOn ? Number(myWeeklyGoal ?? 0) : 0,
+      daysLeft: week.filter((d) => d >= today).length,
+    });
+  }, [checklist, myLogs, myLogsLive, myGoals, myWeeklyGoal, today, weekId]);
+  const [featured, setFeatured] = useState<FeaturedChallenge | null | undefined>(undefined); // undefined = not loaded
   useEffect(() => subscribeFeaturedChallenge(setFeatured), []);
+  // The app-wide challenge, while its window is open and nothing else is
+  // running. A finished old challenge doesn't block it, and a group of one
+  // gets it too: that is the creator flow.
+  const lockdownOffer =
+    challengeLoaded && (!challenge || challengeInfo?.phase === 'ended') && featured && featuredOpen(featured, today) && challenge?.eventId !== featured?.id
+      ? featured
+      : null;
   // Today's rest-day log, if any (from any group: logs fan out under one id).
   const restLog = useMemo(() => myLogs.find((l) => l.type === 'rest' && l.date === today) ?? null, [myLogs, today]);
   const [restBusy, setRestBusy] = useState(false);
@@ -351,8 +381,8 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
   if (!activeGroupId && (!activeGroupReady || !groupsLoaded)) {
     return (
       <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: spacing.lg, paddingTop: 56, paddingBottom: 32 }}>
-        <Text numberOfLines={1} style={[typography.eyebrow, { color: colors.textMuted }]}>
-          {`${dateLabel(now)} · ${greetingLine.replace(/\.$/, '')}`.toUpperCase()}
+        <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>
+          {`${greetingLine.replace(/\.$/, '')}. ${dateLabel(now)}.`}
         </Text>
       </ScrollView>
     );
@@ -360,8 +390,8 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
   if (!activeGroupId) {
     return (
       <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: spacing.lg, paddingTop: 56, paddingBottom: 32 }}>
-        <Text numberOfLines={1} style={[typography.eyebrow, { color: colors.textMuted }]}>
-          {`${dateLabel(now)} · ${greetingLine.replace(/\.$/, '')}`.toUpperCase()}
+        <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>
+          {`${greetingLine.replace(/\.$/, '')}. ${dateLabel(now)}.`}
         </Text>
         {/* No group yet: notifications are how the daily "start a group"
             reminder reaches them, so ask here too. */}
@@ -408,8 +438,8 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
   if (!group || memberUids.length === 0) {
     return (
       <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={{ padding: spacing.lg, paddingTop: 56, paddingBottom: 32 }}>
-        <Text numberOfLines={1} style={[typography.eyebrow, { color: colors.textMuted }]}>
-          {`${dateLabel(now)} · ${greetingLine.replace(/\.$/, '')}`.toUpperCase()}
+        <Text numberOfLines={1} style={{ fontSize: 14, color: colors.textSecondary }}>
+          {`${greetingLine.replace(/\.$/, '')}. ${dateLabel(now)}.`}
         </Text>
       </ScrollView>
     );
@@ -445,10 +475,11 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
   };
 
   return (
-    <>
-
+    <PromptSlotProvider key={activeGroupId} ready={featured !== undefined && challengeLive}>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <RankWash tier={rankTier} />
     <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background, marginTop: insets.top }}
+      style={{ flex: 1, marginTop: insets.top }}
       // Same on-screen spot for the header as before (56 from the top edge).
       contentContainerStyle={{ padding: spacing.lg, paddingTop: Math.max(spacing.sm, 56 - insets.top), paddingBottom: 32 }}
       refreshControl={
@@ -467,6 +498,7 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
         userName={userName}
         dateLabel={dateLabel(now)}
         greeting={greetingFor(now.getHours())}
+        verdict={verdict}
         unreadChat={hasUnreadChat ? 1 : 0}
         unreadCount={unreadActivity}
         onSwitchGroup={onSwitchGroup ?? (() => {})}
@@ -493,18 +525,18 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
         </View>
         {standing ? (
           <View style={{ marginTop: 12 }}>
-            <ProgressBar progress={standing.progress} height={6} />
+            <ProgressBar progress={standing.progress} height={6} backgroundColor={colors.track} />
           </View>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 8 }}>
           {myFp != null ? (
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 5 }}>
-              <AnimatedNumber value={myFp} style={[typography.stat, { color: colors.textSecondary }]} />
-              <Text style={[typography.stat, { color: colors.textSecondary }]}>FP</Text>
+              <AnimatedNumber value={myFp} style={[typography.stat, { color: colors.onWash }]} />
+              <Text style={[typography.stat, { color: colors.onWash }]}>FP</Text>
             </View>
           ) : <View />}
           {standing?.nextLabel ? (
-            <Text style={[typography.stat, { color: colors.textSecondary }]}>{`${standing.toNext} to ${standing.nextLabel}`}</Text>
+            <Text style={[typography.stat, { color: colors.onWash }]}>{`${standing.toNext} to ${standing.nextLabel}`}</Text>
           ) : null}
         </View>
       </PressableScale>
@@ -533,7 +565,7 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
           </View>
         );
       })()}
-      <TodaysLogCard checklist={checklist} onLog={onOpenLog ?? (() => {})} onOpenEntries={setEntriesItem} aside={<SyncStatus uid={myUid} />} rest={restProps} />
+      <TodaysLogCard checklist={checklist} onLog={onOpenLog ?? (() => {})} onOpenEntries={setEntriesItem} active={isFocused} aside={<SyncStatus uid={myUid} />} rest={restProps} />
       <TeamTodayRail team={team} onMemberPress={onOpenMember ?? (() => {})} onMemberLongPress={onCheer} />
       {/* Prompts and promos sit below the log card and team rail. Each loads
           on its own and mounts late; above the log card, every one that
@@ -542,7 +574,7 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
       {/* A group of one: the invite goes right under the empty team rail,
           ahead of every other prompt. Nothing else matters more yet. */}
       {memberUids.length < 2 && myInviteCode ? (
-        <InviteFirstCard groupName={groupName} joinCode={myInviteCode} />
+        <InviteFirstCard uid={myUid} groupId={activeGroupId} groupName={groupName} joinCode={myInviteCode} />
       ) : null}
       <WeeklyRecapBanner onOpen={onOpenWeeklyRecap ?? (() => {})} />
       <UpdateBanner />
@@ -550,24 +582,30 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
           answer, so it goes ahead of the setup and growth cards. */}
       <GoalReachedCard />
       <GoalDeadlineCard />
+      <YearRecapCard uid={myUid} />
+      {/* Everything below that asks for something shares one slot, so Today
+          never stacks asks. January Lockdown stays mounted across the join so
+          its lock can finish closing after the write lands. */}
+      <LockdownCard
+        key={activeGroupId}
+        offer={lockdownOffer}
+        challenge={!lockdownOffer && challenge?.eventId && challengeInfo ? challenge : null}
+        progress={!lockdownOffer && challenge?.eventId ? challengeInfo : null}
+        isAdmin={myGroupItem?.role === 'admin'}
+        groupId={activeGroupId}
+        groupName={groupName}
+        uid={myUid}
+        onOpen={onOpenChallenge ?? (() => {})}
+        onAskChat={onChat ?? (() => {})}
+      />
+      <JanuaryGoalCard uid={myUid} goals={myGoals} today={today} weekId={weekId} />
       <NotificationPromptCard />
       <SetupChecklistCard />
-      {/* Growth: a real group with no challenge gives its admin a "start
-          one" prompt. */}
-      {/* The app-wide challenge (January Lockdown) goes to admins whose group
-          has nothing running. A finished old challenge doesn't block it. It
-          shows for a group of one too: that is the creator flow. While it is
-          offered, it replaces the generic "start one" prompt. */}
-      {(() => {
-        const free = challengeLoaded && (!challenge || challengeInfo?.phase === 'ended');
-        const offer = free && myGroupItem?.role === 'admin' && featuredOpen(featured, today) && challenge?.eventId !== featured?.id;
-        if (offer && featured) {
-          return <FeaturedChallengeCard featured={featured} groupId={activeGroupId} groupName={groupName} uid={myUid} />;
-        }
-        return memberUids.length >= 2 && challengeLoaded && !challenge && myGroupItem?.role === 'admin' ? (
-          <ChallengeStartCard groupId={activeGroupId} groupName={groupName} onStart={onOpenChallenge ?? (() => {})} />
-        ) : null;
-      })()}
+      {/* Growth: a real group with no challenge gives its admin a "start one"
+          prompt, unless the app-wide challenge is on offer. */}
+      {!lockdownOffer && memberUids.length >= 2 && challengeLoaded && !challenge && myGroupItem?.role === 'admin' ? (
+        <ChallengeStartCard groupId={activeGroupId} groupName={groupName} onStart={onOpenChallenge ?? (() => {})} />
+      ) : null}
       <ContestCard uid={myUid} groupName={groupName} joinCode={myInviteCode} />
       <InviterPrompt
         uid={myUid}
@@ -579,14 +617,14 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
           noise). Flip SIGNING_ENABLED to bring the card back; data is kept. */}
       {SIGNING_ENABLED ? <SignWeekCard memberUids={memberUids} publicUsers={publicUsers} canSee={canSee} /> : null}
       <TargetReviewCard />
-      {challenge && challengeInfo ? (
+      {challenge && challengeInfo && !challenge.eventId ? (
         <PressableScale
           onPress={onOpenChallenge ?? (() => {})}
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             gap: 10,
-            marginTop: 18,
+            marginBottom: 16,
             backgroundColor: colors.surface,
             borderWidth: 1,
             borderColor: colors.borderCard,
@@ -602,7 +640,7 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
               {challengeInfo.phase === 'upcoming'
                 ? `Starts ${new Date(`${challengeInfo.startDate}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}`
                 : challengeInfo.phase === 'ended'
-                  ? 'Ended · view standings'
+                  ? 'Ended. See the standings.'
                   : `Week ${challengeInfo.week} of ${challengeInfo.total}`}
             </Text>
           </View>
@@ -630,6 +668,7 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
         onAdd={(type) => { setEntriesItem(null); onOpenLog?.(type); }}
       />
     </ScrollView>
+    </View>
     <HypePickerSheet
       visible={!!hypeTarget}
       targetName={hypeTarget?.name}
@@ -640,6 +679,6 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
     <Snackbar visible={!!cheerSnack} onDismiss={() => setCheerSnack(null)} duration={2200}>
       {cheerSnack ?? ''}
     </Snackbar>
-    </>
+    </PromptSlotProvider>
   );
 }

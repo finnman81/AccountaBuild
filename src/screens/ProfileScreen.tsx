@@ -1,14 +1,13 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Image, TouchableOpacity, View } from 'react-native';
-import { Icon } from 'react-native-paper';
-import * as Haptics from 'expo-haptics';
-import { collection, doc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { Image, StyleSheet, View } from 'react-native';
+import { doc, onSnapshot } from 'firebase/firestore';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 
 import Screen from '../components/layout/Screen';
 import Card from '../components/ui/Card';
 import AppText from '../components/ui/AppText';
+import PressableScale from '../components/ui/PressableScale';
 import NavList from '../components/ui/NavList';
 import { AuthContext } from '../store/AuthContext';
 import { subscribeMyProfile } from '../services/profile';
@@ -30,15 +29,15 @@ import { subscribeMyBadges, type EarnedBadge } from '../services/mmrBadges';
 import { ensureGlobalSeasonDoc } from '../services/mmrGlobalSeasons';
 import { subscribeMyMmrProjection, type MmrProjection } from '../services/mmrProjection';
 import { subscribeMyMmrGoals } from '../services/mmrGoals';
+import RankWash from '../components/rank/RankWash';
 import RankHeroCard from '../components/profile/RankHeroCard';
 import WeeklyTrajectoryCard from '../components/profile/WeeklyTrajectoryCard';
 import RiskBanner from '../components/profile/RiskBanner';
 import ConsistencyStrip from '../components/profile/ConsistencyStrip';
-import TrendPreviewSparkline from '../components/profile/TrendPreviewSparkline';
 import RankDetailsModal from '../components/profile/RankDetailsModal';
 import ProjectionDetailsModal from '../components/profile/ProjectionDetailsModal';
 import { useEased } from '../hooks/useCached';
-import { colors, spacing } from '../theme';
+import { colors, radius, spacing } from '../theme';
 
 function weekStartMondayLocal() {
   const d = new Date();
@@ -53,8 +52,10 @@ function parseYYYYMMDDLocal(dateYYYYMMDD: string) {
   return new Date(`${dateYYYYMMDD}T00:00:00`);
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export default function ProfileScreen() {
-  const { user, logout } = useContext(AuthContext);
+  const { user } = useContext(AuthContext);
   const nav = useNavigation<NativeStackNavigationProp<RootStackParamList & ProfileStackParamList>>();
   const { activeGroupId } = useActiveGroup();
 
@@ -72,7 +73,6 @@ export default function ProfileScreen() {
   const [badges, setBadges] = useState<EarnedBadge[]>([]);
   const [projection, setProjection] = useState<MmrProjection | null>(null);
 
-  const [weightEntries, setWeightEntries] = useState<{ date: string; weight: number; tsMs: number | null }[]>([]);
   const [weekWorkoutDays, setWeekWorkoutDays] = useState<number[]>(Array(7).fill(0)); // circles
   const [weekMinutes, setWeekMinutes] = useState(0);
   const [group, setGroup] = useState<{ streakRule?: 'workout' | 'any'; name?: string } | null>(null);
@@ -164,24 +164,6 @@ export default function ProfileScreen() {
       })
       .finally(() => setMmrBusy(false));
   }, [mmrBusy, mmrState, mmrStateLoaded, refreshing, user]);
-
-  useEffect(() => {
-    if (!user) return;
-    const ref = query(collection(db, 'users', user.uid, 'weights'), orderBy('ts', 'desc'), limit(14));
-    return onSnapshot(ref, (snap) => {
-      const items = snap.docs
-        .map((d) => {
-          const data = d.data() as any;
-          const w = Number(data?.weight);
-          const date = String(data?.date ?? '');
-          const ms = typeof data?.ts?.toMillis === 'function' ? data.ts.toMillis() : null;
-          if (!Number.isFinite(w) || w <= 0 || !date) return null;
-          return { date, weight: w, tsMs: ms as number | null };
-        })
-        .filter(Boolean) as { date: string; weight: number; tsMs: number | null }[];
-      setWeightEntries(items.reverse()); // oldest -> newest for chart
-    });
-  }, [user]);
 
   const weekDates = useMemo(() => {
     const out: string[] = [];
@@ -281,58 +263,8 @@ export default function ProfileScreen() {
     });
   }, [groupLogs, user?.uid, streakRule, profile?.workoutsPerWeek, profile?.logCaloriesDaysPerWeek, profile?.logWeightDaysPerWeek, myPub]);
 
-  const weekStreak = useMemo(() => {
-    if (!user) return Array(7).fill(0);
-    if (!activeGroupId) return Array(7).fill(0);
-    const weekStart = weekStartMondayLocal();
-    const allowed = streakRule === 'any' ? new Set(['workout', 'calories', 'weight', 'photo']) : new Set(['workout']);
-    const dateSet = new Set<string>();
-    for (const l of groupLogs) {
-      if (l.uid !== user.uid) continue;
-      if (!allowed.has(l.type)) continue;
-      const dt = parseYYYYMMDDLocal(l.date);
-      if (Number.isNaN(dt.valueOf()) || dt < weekStart) continue;
-      dateSet.add(l.date);
-    }
-    const days = Array(7).fill(0);
-    for (const dateStr of dateSet.values()) {
-      const dt = parseYYYYMMDDLocal(dateStr);
-      days[dt.getDay()] = 1;
-    }
-    return days;
-  }, [activeGroupId, groupLogs, streakRule, user]);
+  useEased(`${dailyStreak}`);
 
-  const weekStreakCount = useMemo(() => weekStreak.reduce((a, b) => a + b, 0), [weekStreak]);
-
-  // Weight chart should be "one point per day" (latest entry that day).
-  // Users can log weight multiple times in a day; plotting duplicates makes the chart/labels confusing.
-  const dailyWeightEntries = useMemo(() => {
-    const byDate: Record<string, { date: string; weight: number; tsMs: number | null }> = {};
-    for (const e of weightEntries) {
-      const prev = byDate[e.date];
-      // If the newest entry is still pending serverTimestamp, tsMs can be null.
-      // Treat null as "newest" so same-day updates show immediately.
-      const prevMs = prev?.tsMs ?? -1;
-      const nextMs = e.tsMs ?? Number.MAX_SAFE_INTEGER;
-      if (!prev || nextMs >= prevMs) byDate[e.date] = e;
-    }
-    return Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
-  }, [weightEntries]);
-
-  const weightSeries = useMemo(() => dailyWeightEntries.map((e) => e.weight), [dailyWeightEntries]);
-
-  // Calculate weight delta for sparkline (first vs last of last 7 days)
-  const weightDelta = useMemo(() => {
-    if (dailyWeightEntries.length < 2) return null;
-    const last7 = dailyWeightEntries.slice(-7);
-    if (last7.length < 2) return null;
-    const first = last7[0].weight;
-    const last = last7[last7.length - 1].weight;
-    return last - first;
-  }, [dailyWeightEntries]);
-  useEased(`${dailyStreak}|${weekStreakCount}|${weightSeries.length}|${JSON.stringify(weightDelta)}`);
-
-  const dailyCalorieGoal = Number(profile?.dailyCalorieGoal ?? 0);
   const calorieDayDots = useMemo(() => {
     return weekDates.map((d) => {
       const total = calorieTotalsByDate[d] ?? 0;
@@ -370,28 +302,12 @@ export default function ProfileScreen() {
   const tracksWeight =
     ['weightLoss', 'weightGain'].some((id) => mmrGoals[id]?.status === 'active') || profile?.weightCurrent != null;
   const visibleStats = statItems.filter((s) => tracksWeight || (s.key !== 'weightCurrent' && s.key !== 'weightGoal'));
-  const statRows = [visibleStats.slice(0, 2), visibleStats.slice(2, 4)].filter((r) => r.length);
-
-  const prevWeekStreakRef = useRef<number[]>(Array(7).fill(0));
-  const circleAnim = useRef(Array.from({ length: 7 }, () => new Animated.Value(1))).current;
-
-  useEffect(() => {
-    const prev = prevWeekStreakRef.current;
-    const next = weekStreak;
-    const newlyFilledIdx = next.findIndex((v, idx) => v === 1 && prev[idx] === 0);
-    prevWeekStreakRef.current = next;
-    if (newlyFilledIdx >= 0) {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      Animated.sequence([
-        Animated.timing(circleAnim[newlyFilledIdx], { toValue: 1.15, duration: 140, useNativeDriver: true }),
-        Animated.timing(circleAnim[newlyFilledIdx], { toValue: 1, duration: 140, useNativeDriver: true }),
-      ]).start();
-    }
-  }, [circleAnim, weekStreak]);
+  const workoutDayCount = weekWorkoutDays.reduce((sum, v) => sum + v, 0);
 
   return (
     <Screen
       scroll
+      backdrop={<RankWash tier={mmrState?.rankTier} />}
       refreshing={refreshing}
       onRefresh={() => {
         if (!user) return;
@@ -406,75 +322,21 @@ export default function ProfileScreen() {
           .finally(() => setRefreshing(false));
       }}
     >
-      <Card>
-        <View style={{ alignItems: 'center' }}>
-          <View
-            style={{
-              padding: 4,
-              borderRadius: 24,
-              borderWidth: 2,
-              borderColor: colors.primary,
-            }}
-          >
-            {photoURL ? (
-              <Image
-                source={{ uri: photoURL }}
-                style={{ width: 112, height: 112, borderRadius: 20, backgroundColor: '#111' }}
-                resizeMode="cover"
-              />
-            ) : (
-              <View
-                style={{
-                  width: 112,
-                  height: 112,
-                  borderRadius: 20,
-                  backgroundColor: colors.surface2,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }}
-              >
-                <AppText variant="pageTitle" color="primary">{name.slice(0, 2).toUpperCase()}</AppText>
-              </View>
-            )}
-            <TouchableOpacity
-              style={{
-                position: 'absolute',
-                right: -6,
-                bottom: -6,
-                width: 32,
-                height: 32,
-                borderRadius: 16,
-                backgroundColor: colors.surface2,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-              onPress={() => nav.navigate('EditProfile', undefined)}
-            >
-              <Icon source="pencil" size={18} color={colors.textSecondary} />
-            </TouchableOpacity>
+      <PressableScale onPress={() => nav.navigate('EditProfile', undefined)} style={styles.who} accessibilityRole="button" accessibilityLabel="Edit profile">
+        {photoURL ? (
+          <Image source={{ uri: photoURL }} style={styles.photo} resizeMode="cover" />
+        ) : (
+          <View style={[styles.photo, styles.noPhoto]}>
+            <AppText variant="cardTitle" color="primary">{name.slice(0, 2).toUpperCase()}</AppText>
           </View>
-          <View style={{ height: 12 }} />
-          <AppText variant="pageTitle" color="primary">{name}</AppText>
+        )}
+        <View style={{ flex: 1 }}>
+          <AppText variant="pageTitle" color="primary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{name}</AppText>
+          <AppText variant="cardLabel" style={{ color: colors.onWash }}>Edit profile</AppText>
         </View>
-      </Card>
+      </PressableScale>
 
-      <View style={{ height: spacing.base }} />
-
-      {/* Section 1: Rank Header */}
-      <RankHeroCard
-        mmrState={mmrState}
-        onPress={() => setRankDetailsVisible(true)}
-        onViewLeaderboard={
-          activeGroupId
-            ? () => {
-                nav.navigate('MainTabs' as any, {
-                  screen: 'HomeTab',
-                  params: { screen: 'Leaderboard', initial: false, params: { groupId: activeGroupId } },
-                } as any);
-              }
-            : undefined
-        }
-      />
+      <RankHeroCard mmrState={mmrState} onPress={() => setRankDetailsVisible(true)} />
 
       {mmrError ? (
         <>
@@ -487,83 +349,39 @@ export default function ProfileScreen() {
 
       <View style={{ height: spacing.base }} />
 
-      {/* Section 2: Weekly Trajectory */}
-      <WeeklyTrajectoryCard
-        projection={projection}
-        dailyStreak={dailyStreak}
-        onViewDetails={() => setProjectionDetailsVisible(true)}
-      />
-
-      <View style={{ height: spacing.base }} />
-
-      {/* Section 3: Risk / Safety State */}
-      <RiskBanner mmrState={mmrState} latestWeekly={latestWeekly} projection={projection} />
-
-      <View style={{ height: spacing.base }} />
-
-      {/* Section 4: Consistency */}
-      <ConsistencyStrip
-        title="Workouts"
-        activeDays={weekWorkoutDays.reduce((sum, v) => sum + v, 0)}
-        totalDays={7}
-        streakDots={[weekWorkoutDays[1], weekWorkoutDays[2], weekWorkoutDays[3], weekWorkoutDays[4], weekWorkoutDays[5], weekWorkoutDays[6], weekWorkoutDays[0]]} // Reorder: Monday first
-        countLabel="active days"
-        footerText={`Total time this week: ${formatMinutesHM(weekMinutes)}`}
-        onPress={() => {
-          nav.navigate('MainTabs' as any, {
-            screen: 'ProgressTab',
-            params: { screen: 'Progress' },
-          } as any);
-        }}
-      />
-
-      <View style={{ height: spacing.base }} />
-
-      {/* Section 5: Calorie Goals (only show if calories goal is enabled) */}
-      {(mmrGoals.calorieDays?.status ?? 'active') === 'active' && (
-        <>
-          <ConsistencyStrip
-            title="Calorie goals"
-            activeDays={calorieDaysLogged}
-            totalDays={7}
-            streakDots={calorieDayDots}
-            countLabel="days logged"
-          />
-          <View style={{ height: spacing.base }} />
-        </>
-      )}
+      <WeeklyTrajectoryCard projection={projection} dailyStreak={dailyStreak} onViewDetails={() => setProjectionDetailsVisible(true)}>
+        <RiskBanner mmrState={mmrState} latestWeekly={latestWeekly} projection={projection} />
+        {/* weekWorkoutDays starts on Sunday; the row starts on Monday. */}
+        <ConsistencyStrip
+          title="Workouts"
+          value={`${plural(workoutDayCount, 'day')}${weekMinutes > 0 ? `, ${formatMinutesHM(weekMinutes)}` : ''}`}
+          days={[...weekWorkoutDays.slice(1), weekWorkoutDays[0] ?? 0]}
+        />
+        {(mmrGoals.calorieDays?.status ?? 'active') === 'active' ? (
+          <ConsistencyStrip title="Calories" value={plural(calorieDaysLogged, 'day')} days={calorieDayDots} />
+        ) : null}
+      </WeeklyTrajectoryCard>
 
       <View style={{ height: spacing.base }} />
 
       <Card>
-        <AppText variant="rowTitle" color="primary" style={{ marginBottom: spacing.md }}>Stats</AppText>
-        {statRows.map((row, i) => (
-          <View key={i} style={{ flexDirection: 'row', gap: 12, marginTop: i ? 12 : 0 }}>
-            {row.map((s) => (
-              <TouchableOpacity
-                key={s.key}
-                style={{ flex: 1 }}
-                onPress={() => (s.key === 'weightGoal' ? nav.navigate('WeightGoal') : nav.navigate('EditProfile', { focusField: s.focusField }))}
-              >
-                <View style={{ borderRadius: 16, padding: 14, backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.04)' }}>
-                  <AppText variant="label" color="secondary">
-                    {s.label}
-                  </AppText>
-                  <AppText variant="numberMd" color="primary" style={{ marginTop: 4 }}>
-                    {s.value}
-                  </AppText>
-                </View>
-              </TouchableOpacity>
-            ))}
-          </View>
+        {visibleStats.map((s, i) => (
+          <PressableScale
+            key={s.key}
+            style={[styles.stat, i > 0 && styles.divided]}
+            onPress={() => (s.key === 'weightGoal' ? nav.navigate('WeightGoal') : nav.navigate('EditProfile', { focusField: s.focusField }))}
+            accessibilityRole="button"
+          >
+            <AppText variant="body" color="secondary">{s.label}</AppText>
+            <AppText variant="stat" color="primary">{s.value}</AppText>
+          </PressableScale>
         ))}
       </Card>
 
-      <View style={{ height: 16 }} />
+      <View style={{ height: spacing.base }} />
 
       <Card>
-        <AppText variant="rowTitle" color="primary" style={{ marginBottom: spacing.sm }}>Profile & progress</AppText>
-        <View style={{ marginHorizontal: -spacing.base }}>
+        <View style={{ marginHorizontal: -spacing.base, marginVertical: -spacing.sm }}>
           <NavList
             items={[
               { title: 'My stats', icon: 'chart-line', onPress: () => (nav as any).navigate('MainTabs', { screen: 'ProgressTab', params: { screen: 'MyStats' } }) },
@@ -595,3 +413,11 @@ export default function ProfileScreen() {
 }
 
 
+
+const styles = StyleSheet.create({
+  who: { flexDirection: 'row', alignItems: 'center', gap: spacing.base, marginBottom: spacing.xl },
+  photo: { width: 64, height: 64, borderRadius: radius.card, backgroundColor: colors.surface2 },
+  noPhoto: { alignItems: 'center', justifyContent: 'center' },
+  stat: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
+  divided: { borderTopWidth: 1, borderTopColor: colors.divider },
+});

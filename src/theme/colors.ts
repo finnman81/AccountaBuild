@@ -28,6 +28,8 @@ export const colors = {
   textPrimary: '#F2F4F8',
   textSecondary: '#A0AABC',
   textMuted: '#7A8498',
+  track: 'rgba(255,255,255,0.22)', // bar track over the rank color
+  onWash: 'rgba(255,255,255,0.9)', // quiet text over the rank color, where gray would sink
   faint: '#3A4152', // faint/disabled text + inactive marks
 
   // Accent: bone. Buttons and "you". Color is kept for meaning

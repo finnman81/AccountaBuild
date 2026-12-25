@@ -141,7 +141,7 @@ export function buildTodayChecklist(params: {
     const entries: TodayLogEntry[] = ofType
       .map((l) => ({ logId: l.id, type, date: l.date, loggedAtMs: logTsMs(l), valueLine: entryValueLine(type, l), payload: l.payload, fpDelta: typeof (l as any).fpDelta === 'number' ? (l as any).fpDelta : null, groupId: (l as any).groupId }))
       .sort((a, b) => (b.loggedAtMs ?? 0) - (a.loggedAtMs ?? 0));
-    if (ofType.length === 0) return { type, title, logged: false, loggedAtMs: null, valueLine: 'Still open', entries: [] };
+    if (ofType.length === 0) return { type, title, logged: false, loggedAtMs: null, valueLine: '', entries: [] };
 
     const loggedAtMs = ofType.reduce<number | null>((max, l) => {
       const ms = logTsMs(l);

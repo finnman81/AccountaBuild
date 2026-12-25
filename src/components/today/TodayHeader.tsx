@@ -12,6 +12,8 @@ import PressableScale from '../ui/PressableScale';
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 
 type Props = {
+  /** One plain line that reads the day (viewmodels/verdict). */
+  verdict?: string | null;
   groupName: string;
   groupLogoURL?: string | null;
   userName: string;
@@ -93,6 +95,7 @@ export default function TodayHeader({
   onChat,
   onBell,
   onExplainFp,
+  verdict = null,
 }: Props) {
   return (
     <View>
@@ -102,7 +105,7 @@ export default function TodayHeader({
           <Text style={styles.groupName} numberOfLines={1}>
             {groupName}
           </Text>
-          <Icon source="chevron-down" size={18} color={colors.textMuted} />
+          <Icon source="chevron-down" size={18} color={colors.onWash} />
         </PressableScale>
 
         <View style={styles.actions}>
@@ -114,11 +117,11 @@ export default function TodayHeader({
             accessibilityRole="button"
             accessibilityLabel={unreadChat > 0 ? 'Group chat, new messages' : 'Group chat'}
           >
-            <Icon source={unreadChat > 0 ? 'chat' : 'chat-outline'} size={26} color={unreadChat > 0 ? colors.primary : colors.textSecondary} />
+            <Icon source={unreadChat > 0 ? 'chat' : 'chat-outline'} size={26} color={colors.primary} />
             {unreadChat > 0 && <View style={styles.dot} />}
           </PressableScale>
           <PressableScale onPress={onBell} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={unreadCount > 0 ? `Activity, ${unreadCount} new` : 'Activity'}>
-            <Icon source={unreadCount > 0 ? 'bell' : 'bell-outline'} size={26} color={unreadCount > 0 ? colors.primary : colors.textSecondary} />
+            <Icon source={unreadCount > 0 ? 'bell' : 'bell-outline'} size={26} color={colors.primary} />
             {unreadCount > 0 && (
               <View style={styles.countBadge}>
                 <Text style={styles.countBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
@@ -129,8 +132,10 @@ export default function TodayHeader({
       </View>
       {/* One quiet line. The rank strip below it is the headline. */}
       <Text style={styles.dateEyebrow} numberOfLines={1}>
-        {`${dateLabel} · ${userName ? `${greeting}, ${userName}` : greeting}`.toUpperCase()}
+        {userName ? `${greeting}, ${userName}` : greeting}. {dateLabel}.
       </Text>
+      {/* Holds its line while logs load, so nothing below it moves. */}
+      <Text style={styles.verdict} numberOfLines={2}>{verdict ?? ' '}</Text>
     </View>
   );
 }
@@ -183,5 +188,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3, borderWidth: 1.5, borderColor: colors.background,
   },
   countBadgeText: { color: '#FFFFFF', fontSize: 10, fontWeight: '800' },
-  dateEyebrow: { ...typography.eyebrow, color: colors.textMuted, marginTop: 18 },
+  verdict: { ...typography.title, lineHeight: 24, color: colors.textPrimary, marginTop: 4 },
+  dateEyebrow: { fontSize: 14, color: colors.onWash, marginTop: 16 },
 });

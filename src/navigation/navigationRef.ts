@@ -52,6 +52,13 @@ export function navigateToWeekReview(weekId?: string) {
   });
 }
 
+/** Open "Your 2026" (Today card, push tap). Root-level modal. */
+export function navigateToYearRecap(year: number) {
+  runOrQueue(() => {
+    navigationRef.navigate('YearRecap', { year } as any);
+  });
+}
+
 /** Open the weight goal flow (the "goal ran out of time" push tap). Root-level modal. */
 export function navigateToGoals() {
   runOrQueue(() => {

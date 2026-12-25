@@ -1,78 +1,43 @@
 import React from 'react';
-import { View, TouchableOpacity } from 'react-native';
-import Card from '../ui/Card';
-import Text from '../ui/Text';
-import { colors } from '../../theme/colors';
-import { spacing } from '../../theme/spacing';
-import { radius } from '../../theme/radius';
+import { StyleSheet, View } from 'react-native';
+
+import AppText from '../ui/AppText';
+import { colors, spacing } from '../../theme';
+
+const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 type Props = {
   title: string;
-  activeDays: number;
-  totalDays: number;
-  streakDots: number[]; // Array of 0 or 1 for each day
-  countLabel?: string;
-  footerText?: string;
-  onPress?: () => void;
+  /** Plain result on the right: "3 days, 2h 10m". */
+  value: string;
+  /** Monday first, 1 = logged. */
+  days: number[];
 };
 
-export default function ConsistencyStrip({
-  title,
-  activeDays,
-  totalDays,
-  streakDots,
-  countLabel = 'active days',
-  footerText,
-  onPress,
-}: Props) {
+/** One habit's week as a row: name, result, seven marks. Sits inside a card. */
+export default function ConsistencyStrip({ title, value, days }: Props) {
   return (
-    <Card flush>
-      <Card.Content>
-        <TouchableOpacity
-          onPress={onPress}
-          activeOpacity={onPress ? 0.7 : 1}
-          disabled={!onPress}
-          style={{ gap: spacing.md }}
-        >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text variant="titleMedium" style={{ color: colors.textPrimary, fontWeight: '600' }}>
-              {title}
-            </Text>
-            <Text variant="bodyMedium" style={{ color: colors.textSecondary }}>
-              {activeDays} / {totalDays} {countLabel}
-            </Text>
+    <View style={styles.row} accessible accessibilityLabel={`${title}: ${value}`}>
+      <View style={styles.line}>
+        <AppText variant="rowTitle" color="primary">{title}</AppText>
+        <AppText variant="cardLabel" color="secondary">{value}</AppText>
+      </View>
+      <View style={styles.days}>
+        {days.map((on, i) => (
+          <View key={i} style={styles.day}>
+            <View style={[styles.mark, { backgroundColor: on ? colors.primary : colors.divider }]} />
+            <AppText variant="label" color={on ? 'secondary' : 'muted'}>{DAYS[i]}</AppText>
           </View>
-
-          {/* Streak dots with day labels - Monday first */}
-          <View style={{ flexDirection: 'row', gap: spacing.xs, alignItems: 'flex-start', justifyContent: 'space-between' }}>
-            {streakDots.map((filled, idx) => {
-              const dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-              return (
-                <View key={idx} style={{ alignItems: 'center', flex: 1 }}>
-                  <View
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: 4,
-                      backgroundColor: filled ? colors.primary : colors.divider,
-                      marginBottom: spacing.xs,
-                    }}
-                  />
-                  <Text variant="labelSmall" style={{ color: colors.textMuted, fontSize: 10 }}>
-                    {dayLabels[idx]}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-
-          {footerText ? (
-            <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
-              {footerText}
-            </Text>
-          ) : null}
-        </TouchableOpacity>
-      </Card.Content>
-    </Card>
+        ))}
+      </View>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.md, gap: spacing.md },
+  line: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  days: { flexDirection: 'row', gap: 6 },
+  day: { flex: 1, alignItems: 'center', gap: 6 },
+  mark: { alignSelf: 'stretch', height: 6, borderRadius: 2 },
+});

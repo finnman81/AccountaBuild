@@ -13,6 +13,7 @@ import GoalBoard, { type GoalRow } from '../components/progress/GoalBoard';
 import CrewWeekCard, { type CrewWeekStats } from '../components/progress/CrewWeekCard';
 import ConsistencyMatrix, { type MatrixRow } from '../components/progress/ConsistencyMatrix';
 import { friendlyNameFromDisplayName } from '../utils/formatters';
+import { buildWeekBars } from '../viewmodels/weekBars';
 import { subscribeMyCanSeeUids } from '../services/visibility';
 import { subscribePublicUsers } from '../services/publicUsers';
 import { getHydrated, setHydrated } from '../services/hydrationCache';
@@ -21,6 +22,7 @@ import { DEFAULT_TZ, isoWeekIdInTz } from '../mmr/time';
 import Card from '../components/ui/Card';
 import AppText from '../components/ui/AppText';
 import PrimaryButton from '../components/ui/PrimaryButton';
+import PressableScale from '../components/ui/PressableScale';
 import SegmentedControl from '../components/ui/SegmentedControl';
 import { AuthContext } from '../store/AuthContext';
 import { useActiveGroup } from '../store/ActiveGroupContext';
@@ -284,7 +286,6 @@ export default function ProgressScreen({ navigation }: Props) {
     let longest: { name: string; minutes: number } | null = null;
     const minsByDow: Record<number, number> = {};
     const daysByUid: Record<string, Set<string>> = {};
-    const weightByUid: Record<string, { first: number; last: number }> = {};
 
     const nameOf = (uid: string) => friendlyNameFromDisplayName(publicUsers[uid]?.displayName ?? null, uid);
 
@@ -308,17 +309,7 @@ export default function ProgressScreen({ navigation }: Props) {
         }
       }
       if (thisWeek) (daysByUid[l.uid] = daysByUid[l.uid] ?? new Set()).add(l.date);
-      if (thisWeek && l.type === 'weight') {
-        const w = Number((l.payload as any)?.weight);
-        if (Number.isFinite(w) && w > 0) {
-          if (!weightByUid[l.uid]) weightByUid[l.uid] = { first: w, last: w };
-          else weightByUid[l.uid].last = w;
-        }
-      }
     }
-
-    let lbDropped = 0;
-    for (const e of Object.values(weightByUid)) lbDropped += Math.max(0, e.first - e.last);
 
     let biggestDay: CrewWeekStats['biggestDay'] = null;
     for (const [dow, m] of Object.entries(minsByDow)) {
@@ -331,8 +322,11 @@ export default function ProgressScreen({ navigation }: Props) {
       if (!mostConsistent || days.size > mostConsistent.days) mostConsistent = { name: nameOf(uid), days: days.size };
     }
 
+    const todayIndex = Math.max(0, weekDates.indexOf(todayKey));
+    const bars = buildWeekBars(groupLogs, weekDates, todayKey);
     return {
-      workouts, minutes, lbDropped, longestSession: longest, biggestDay, mostConsistent,
+      bars, todayIndex,
+      workouts, minutes, lbDropped: bars.lbDropped[todayIndex] ?? 0, longestSession: longest, biggestDay, mostConsistent,
       deltas: {
         workouts: prevWorkouts > 0 ? workouts - prevWorkouts : null,
         minutes: prevMinutes > 0 ? minutes - prevMinutes : null,
@@ -343,7 +337,7 @@ export default function ProgressScreen({ navigation }: Props) {
       },
     };
     // nowMs: re-cut the week and the same-point cutoff on every resume.
-  }, [groupLogs, publicUsers, nowMs]);
+  }, [groupLogs, publicUsers, nowMs, weekDates, todayKey]);
 
   /** 7xN dot grid: who logged which day (visible members only). */
   const matrix = useMemo(() => {
@@ -494,7 +488,7 @@ export default function ProgressScreen({ navigation }: Props) {
       secondary = iLogged ? crew : undefined;
       realCount = series.filter((v) => v > 0).length;
       title = iLogged ? 'Minutes: you vs group avg' : 'Minutes: group avg';
-      subtitle = iLogged ? 'Blue is you; grey is the group average' : 'Log a workout to see your own line';
+      subtitle = iLogged ? '' : 'Log a workout to see your own line';
     } else if (metric === 'weight') {
       const mineHas = aggregates.myPct.slice(0, n).some((v) => v != null);
       series = carry(mineHas ? aggregates.myPct : aggregates.crewPct);
@@ -585,13 +579,8 @@ export default function ProgressScreen({ navigation }: Props) {
   return (
     <Screen scroll safeTop={false}>
       <Card>
-        <AppText variant="eyebrow" color="muted">{headerRange}</AppText>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-          <AppText variant="pageTitle" color="primary">Progress</AppText>
-          {activeGroupName ? (
-            <AppText variant="rowSubtitle" color="secondary" style={{ marginBottom: 4 }}>{activeGroupName}</AppText>
-          ) : null}
-        </View>
+        <AppText variant="cardTitle" color="primary" numberOfLines={1}>{activeGroupName ?? 'This week'}</AppText>
+        <AppText variant="rowSubtitle" color="secondary" style={{ marginTop: 2 }}>{headerRange}</AppText>
         {/* The week as a fuse: elapsed days fill, today burns, the rest waits. */}
         <View style={{ flexDirection: 'row', gap: 5, marginTop: spacing.md }}>
           {weekDates.map((d, i) => (
@@ -608,7 +597,7 @@ export default function ProgressScreen({ navigation }: Props) {
           ))}
         </View>
         <AppText variant="label" color="muted" style={{ marginTop: spacing.sm }}>
-          Day {dayNum} of 7 · {7 - dayNum} {7 - dayNum === 1 ? 'day' : 'days'} left to earn it
+          {dayNum === 7 ? 'Last day of the week' : `Day ${dayNum} of 7`}
         </AppText>
         {groups.length > 1 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.sm, marginTop: spacing.md }}>
@@ -642,43 +631,31 @@ export default function ProgressScreen({ navigation }: Props) {
 
       {/* YOUR numbers first: weight curve, training volume, calorie habit.
           The rest of this page is the group's week. */}
-      <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('MyStats')}>
-        <Card>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <View style={{ width: 38, height: 38, borderRadius: radius.tile, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon source="chart-line" size={20} color={colors.primary} />
-            </View>
+      <Card>
+        {([
+          { icon: 'chart-line', title: 'My stats', sub: 'Weight, workouts and calories over time', to: 'MyStats' },
+          { icon: 'calendar-month', title: 'History', sub: 'Past days and weekly FP', to: 'History' },
+        ] as const).map((r, i) => (
+          <PressableScale
+            key={r.to}
+            onPress={() => navigation.navigate(r.to)}
+            accessibilityRole="button"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48, ...(i > 0 ? { borderTopWidth: 1, borderTopColor: colors.divider, marginTop: spacing.md, paddingTop: spacing.md } : null) }}
+          >
+            <Icon source={r.icon} size={22} color={colors.primary} />
             <View style={{ flex: 1 }}>
-              <AppText variant="rowTitle" color="primary">My stats</AppText>
-              <AppText variant="rowSubtitle" color="muted">Your weight, workouts and calories over time</AppText>
+              <AppText variant="rowTitle" color="primary">{r.title}</AppText>
+              <AppText variant="rowSubtitle" color="muted">{r.sub}</AppText>
             </View>
             <Icon source="chevron-right" size={20} color={colors.textMuted} />
-          </View>
-        </Card>
-      </TouchableOpacity>
+          </PressableScale>
+        ))}
+      </Card>
 
       <View style={{ height: spacing.base }} />
 
       {/* The group's week up top — who's showing up is the page's headline. */}
       <ConsistencyMatrix rows={matrix.rows} todayIndex={matrix.todayIndex} />
-
-      <View style={{ height: spacing.base }} />
-
-      {/* History entry — browse past days & weeks */}
-      <TouchableOpacity activeOpacity={0.85} onPress={() => navigation.navigate('History')}>
-        <Card>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <View style={{ width: 38, height: 38, borderRadius: radius.tile, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon source="calendar-month" size={20} color={colors.primary} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <AppText variant="rowTitle" color="primary">History</AppText>
-              <AppText variant="rowSubtitle" color="muted">Browse past days & weekly FP results</AppText>
-            </View>
-            <Icon source="chevron-right" size={20} color={colors.textMuted} />
-          </View>
-        </Card>
-      </TouchableOpacity>
 
       <View style={{ height: spacing.base }} />
 
@@ -698,7 +675,7 @@ export default function ProgressScreen({ navigation }: Props) {
 
       <Card>
         <AppText variant="rowTitle" color="primary">You vs the group</AppText>
-        <AppText variant="rowSubtitle" color="secondary" style={{ marginTop: 2, marginBottom: spacing.md }}>Your line against the group, day by day</AppText>
+        <AppText variant="rowSubtitle" color="secondary" style={{ marginTop: 2, marginBottom: spacing.md }}>This week, day by day</AppText>
         <SegmentedControl
           value={metric}
           onChange={(v) => setMetric(v)}
@@ -712,19 +689,11 @@ export default function ProgressScreen({ navigation }: Props) {
 
         <View style={{ height: spacing.md }} />
 
-          <View
-            style={{
-              borderRadius: radius.tile,
-              padding: spacing.md,
-              backgroundColor: colors.surface2,
-              borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.04)',
-            }}
-          >
+          <View>
             <AppText variant="rowTitle" color="primary" style={{ marginBottom: spacing.xs }}>
               {chart.title}
             </AppText>
-            <AppText variant="rowSubtitle" color="secondary">{chart.subtitle}</AppText>
+            {chart.subtitle ? <AppText variant="rowSubtitle" color="secondary">{chart.subtitle}</AppText> : null}
 
             {/* Legend — only when two lines are actually drawn. */}
             {chart.secondary ? (

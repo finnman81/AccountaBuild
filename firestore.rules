@@ -35,7 +35,9 @@ service cloud.firestore {
               'hibernation',
               // Vacation allowance: charged by the vacation callable only. A
               // client that could write it could reset its own 2-per-season cap.
-              'vacationUsed'];
+              'vacationUsed',
+              // Streak freezes earned by invites (functions/invite-reward.js).
+              'freezeGrants'];
     }
 
     // Recruit contest: settings and the public scoreboard are readable by any
@@ -66,7 +68,8 @@ service cloud.firestore {
              ['streakWeeks', 'streakFreezes', 'tierShieldWeeksRemaining',
               'consecutiveMissedWeeks', 'lastWeekIdUpdated', 'seasonPeak',
               'hardModeWeeks', 'firstWeekId', 'currentSeasonId',
-              'lastSeasonRolledFrom', 'lastSeasonRolledTo', 'seasonRolledAt'])
+              'lastSeasonRolledFrom', 'lastSeasonRolledTo', 'seasonRolledAt',
+              'freezeGrants'])
         && request.resource.data.get('mmr', 1800) == 1800
         && request.resource.data.get('prevMmr', 1800) == 1800
         && request.resource.data.get('mp', 0) == 0;

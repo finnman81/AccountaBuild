@@ -10,9 +10,11 @@ type Props = {
   safeTop?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** Drawn behind the scrolling content, up under the status bar. */
+  backdrop?: React.ReactNode;
 };
 
-export default function Screen({ children, scroll = true, contentStyle, safeTop = true, refreshing, onRefresh }: Props) {
+export default function Screen({ children, scroll = true, contentStyle, safeTop = true, refreshing, onRefresh, backdrop }: Props) {
   const theme = useTheme();
   const edges = safeTop ? (['top', 'left', 'right', 'bottom'] as const) : (['left', 'right', 'bottom'] as const);
   if (!scroll) {
@@ -25,8 +27,9 @@ export default function Screen({ children, scroll = true, contentStyle, safeTop 
 
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      {backdrop}
       <ScrollView
-        style={{ backgroundColor: theme.colors.background }}
+        style={backdrop ? undefined : { backgroundColor: theme.colors.background }}
         contentContainerStyle={[{ padding: 16, paddingBottom: 24 }, contentStyle]}
         refreshControl={
           onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={theme.colors.primary} /> : undefined

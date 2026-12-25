@@ -23,6 +23,7 @@ import LogComposerScreen from '../screens/LogComposerScreen';
 import MemberDetailScreen from '../screens/MemberDetailScreen';
 import MemberProfileScreen from '../screens/MemberProfileScreen';
 import WeekReviewScreen from '../screens/WeekReviewScreen';
+import YearRecapScreen from '../screens/YearRecapScreen';
 import RankUpScreen from '../screens/RankUpScreen';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
@@ -202,6 +203,11 @@ export default function AppNavigator() {
             <Stack.Screen
               name="WeekReview"
               component={WeekReviewScreen}
+              options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }}
+            />
+            <Stack.Screen
+              name="YearRecap"
+              component={YearRecapScreen}
               options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }}
             />
           </>

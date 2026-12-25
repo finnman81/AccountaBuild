@@ -1197,13 +1197,20 @@ exports.creditInviter = onDocumentWritten('groups/{groupId}/members/{memberId}',
       /* already a Recruiter */
     }
 
+    // Both sides get a streak freeze, once per new person.
+    const rewarded = await require('./invite-reward')
+      .rewardInvite(db, { inviter, memberId, inviterName: invName, memberName: newName })
+      .catch((e) => { console.error('[creditInviter] reward', e); return false; });
+
     const u = (await db.doc(`users/${inviter}`).get()).data() || {};
     if (isExpoToken(u.expoPushToken) && prefEnabled(u, 'milestones')) {
       await sendExpoPushes(db, [{
         uid: inviter,
         token: u.expoPushToken,
         title: `🤝 ${newName} joined ${groupName} thanks to you`,
-        body: newBadge ? 'Recruiter badge earned. Nobody left behind.' : 'Another one in. Nobody left behind.',
+        body: rewarded
+          ? 'You both got a streak freeze. Nobody left behind.'
+          : newBadge ? 'Recruiter badge earned. Nobody left behind.' : 'Another one in. Nobody left behind.',
         data: { type: 'recruit', screen: 'GroupChat', groupId },
       }]);
     }

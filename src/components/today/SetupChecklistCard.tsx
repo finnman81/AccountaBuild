@@ -16,6 +16,7 @@ import { subscribeHealthSettings } from '../../services/healthSettings';
 import { requestHealthPermissions } from '../../services/health/healthService';
 import { updateHealthSettings } from '../../services/healthSettings';
 import { colors } from '../../theme/colors';
+import { usePromptSlot } from './PromptSlot';
 
 const DISMISS_KEY_PREFIX = 'setupChecklistDismissed';
 
@@ -147,8 +148,9 @@ export default function SetupChecklistCard() {
   };
 
   // Wait until every signal has loaded to avoid a flash; hide when done/dismissed.
-  if (dismissed !== false || healthOn === null) return null;
-  if (tracksWeight === null || hasWeightGoal === null) return null;
+  const loaded = dismissed === false && healthOn !== null && tracksWeight !== null && hasWeightGoal !== null;
+  const show = usePromptSlot('setup', 4, loaded && (!healthOn || (!!tracksWeight && !hasWeightGoal)));
+  if (!show) return null;
   // Notifications have their own card now (NotificationPromptCard): it
   // snoozes instead of dismissing forever and shows without a group too.
   const needsPush = false;
@@ -178,7 +180,7 @@ export default function SetupChecklistCard() {
               {healthError ? 'Couldn’t connect. Try Settings → Health & Fitness.' : 'Auto-log workouts, calories, and weigh-ins.'}
             </Text>
           </View>
-          <TouchableOpacity style={[styles.btn, styles.btnHealth]} onPress={enableHealth} activeOpacity={0.85} disabled={healthBusy}>
+          <TouchableOpacity style={styles.btn} onPress={enableHealth} activeOpacity={0.85} disabled={healthBusy}>
             <Text style={styles.btnText}>{healthBusy ? '…' : 'Connect'}</Text>
           </TouchableOpacity>
         </View>
@@ -192,7 +194,7 @@ export default function SetupChecklistCard() {
             <Text style={styles.rowSub}>You're logging weigh-ins, but they don't earn FP until you set a target.</Text>
           </View>
           <TouchableOpacity
-            style={[styles.btn, styles.btnWeight]}
+            style={styles.btn}
             onPress={() => nav.navigate('WeightGoal')}
             activeOpacity={0.85}
           >
@@ -206,7 +208,7 @@ export default function SetupChecklistCard() {
 
 const styles = StyleSheet.create({
   wrap: {
-    marginTop: 18,
+    marginBottom: 16,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.borderCard,
@@ -215,14 +217,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
-  title: { color: colors.textMuted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+  title: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   rowDivider: { borderTopWidth: 1, borderTopColor: colors.divider },
   rowText: { flex: 1 },
   rowTitle: { color: colors.textPrimary, fontSize: 14, fontWeight: '700' },
   rowSub: { color: colors.textSecondary, fontSize: 12, marginTop: 2, lineHeight: 16 },
   btn: { backgroundColor: colors.primary, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
-  btnHealth: { backgroundColor: colors.success },
-  btnWeight: { backgroundColor: colors.rankGold },
   btnText: { color: colors.onPrimary, fontSize: 13, fontWeight: '700' },
 });

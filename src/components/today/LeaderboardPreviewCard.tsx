@@ -11,7 +11,7 @@ import PressableScale from '../ui/PressableScale';
 
 export default function LeaderboardPreviewCard({ rows, onViewAll }: { rows: LeaderboardPreviewRow[]; onViewAll: () => void }) {
   return (
-    <Card style={{ marginTop: 16 }}>
+    <Card>
       <View style={styles.header}>
         <Text style={styles.cardLabel}>This week's race</Text>
         <PressableScale onPress={onViewAll} hitSlop={14} accessibilityRole="button" accessibilityLabel="View the full leaderboard">
@@ -40,7 +40,7 @@ export default function LeaderboardPreviewCard({ rows, onViewAll }: { rows: Lead
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardLabel: { ...typography.eyebrow, color: colors.textMuted },
+  cardLabel: { ...typography.cardTitle, color: colors.textPrimary },
   viewAll: { fontSize: 13, fontWeight: '600', color: colors.primary },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
   rowBorder: { borderTopWidth: 1, borderTopColor: colors.divider },

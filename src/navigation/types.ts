@@ -29,6 +29,7 @@ export type RootStackParamList = {
   MemberDetail: { groupId: string; uid: string };
   MemberProfile: { groupId: string; uid: string };
   WeekReview: { weekId?: string } | undefined;
+  YearRecap: { year: number };
   RankUp: { tier: import('../mmr/types').Tier; division: number | null; kind: 'promotion' | 'demotion'; mmr?: number };
 };
 

@@ -34,6 +34,10 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0d1b2a"
       },
+      "blockedPermissions": [
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS"
+      ],
       "permissions": [
         "android.permission.ACTIVITY_RECOGNITION",
         "android.permission.BODY_SENSORS",
@@ -65,6 +69,7 @@
     },
     "plugins": [
       "expo-font",
+      ["expo-contacts", { "contactsPermission": "AccountaBuild opens your contacts so you can pick a friend to invite. It only sees the person you choose." }],
       "react-native-health-connect",
       "./plugins/withHealthConnectDelegate",
       [

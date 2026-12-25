@@ -1,12 +1,14 @@
-import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, Animated, TouchableOpacity, Share, StyleSheet as RNStyleSheet } from 'react-native';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import React, { useContext, useEffect, useRef } from 'react';
+import { View, StyleSheet, Animated, TouchableOpacity, Share, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { RootStackParamList } from '../navigation/types';
 import AppText from '../components/ui/AppText';
+import MetalRankCard from '../components/rank/MetalRankCard';
+import RankWash from '../components/rank/RankWash';
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import RankEmblem from '../components/ui/RankEmblem';
 import { colors, radius, spacing } from '../theme';
 import { display } from '../theme/fonts';
@@ -15,6 +17,9 @@ import ShareCardHost, { type ShareCardHandle } from '../components/share/ShareCa
 import { useActiveGroup } from '../store/ActiveGroupContext';
 import { APP_STORE_URL, inviteUrl } from '../constants/links';
 import { inviteCodeOf } from '../services/groups';
+import { textInvite } from '../services/invites';
+import { AuthContext } from '../store/AuthContext';
+import { askForRatingAfterWin } from '../services/rating';
 import type { Division } from '../mmr/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RankUp'>;
@@ -24,9 +29,15 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 export default function RankUpScreen({ route, navigation }: Props) {
   const { tier, division, kind, mmr } = route.params;
   const promo = kind === 'promotion';
-  const accent = promo ? colors.rankGold : colors.danger;
+  const reduceMotion = useReduceMotion();
+  const win = useWindowDimensions();
+  // Short phones: the card gives way before the buttons do.
+  const cardWidth = Math.round(Math.min(win.width - 88, (win.height - 380) / 1.25, 320));
   const shareRef = useRef<ShareCardHandle>(null);
   const { activeGroupId, groups } = useActiveGroup();
+  const { user } = useContext(AuthContext);
+  const myGroup = groups.find((x) => x.groupId === activeGroupId);
+  const myCode = inviteCodeOf(myGroup);
 
   const scale = useRef(new Animated.Value(0.6)).current;
   const opacity = useRef(new Animated.Value(0)).current;
@@ -62,7 +73,7 @@ export default function RankUpScreen({ route, navigation }: Props) {
       const code = inviteCodeOf(g);
       const link = code ? inviteUrl(code) : APP_STORE_URL;
       await shareRef.current?.share(
-        { eyebrow: 'PROMOTED', big: label, sub: 'Earned a week at a time.', rank: { tier, division: (division ?? null) as Division | null }, accent: colors.rankGold, groupName: g?.name ?? null, inviteCode: code },
+        { eyebrow: 'Promoted', big: label, title: 'Moved up.', sub: 'Earned a week at a time.', rank: { tier, division: (division ?? null) as Division | null }, groupName: g?.name ?? null, inviteCode: code },
         `Just ranked up to ${label} on AccountaBuild.${g?.name ? ` Join ${g.name}:` : ''} ${link}`,
       );
       return;
@@ -70,7 +81,7 @@ export default function RankUpScreen({ route, navigation }: Props) {
     try {
       await Share.share({
         message: promo
-          ? `I just ranked up to ${tier}${division ? ` ${ROMAN[division]}` : ''} on AccountaBuild 💪`
+          ? `I just ranked up to ${tier}${division ? ` ${ROMAN[division]}` : ''} on AccountaBuild`
           : `Slipped to ${tier}${division ? ` ${ROMAN[division]}` : ''}. Climbing back this week.`,
       });
     } catch {
@@ -80,55 +91,48 @@ export default function RankUpScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.container}>
-      <Svg style={RNStyleSheet.absoluteFill} width="100%" height="100%">
-        <Defs>
-          <RadialGradient id="ru" cx="50%" cy="34%" rx="80%" ry="55%">
-            <Stop offset="0" stopColor={promo ? '#2A2410' : '#2A1414'} />
-            <Stop offset="0.7" stopColor={colors.background} />
-            <Stop offset="1" stopColor={colors.background} />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#ru)" />
-      </Svg>
+      {promo ? <RankWash tier={tier} height="100%" /> : null}
 
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.center}>
-          <AppText variant="eyebrow" style={[styles.eyebrow, { color: accent }]}>
-            {promo ? 'PROMOTED' : 'RANK AT RISK'}
-          </AppText>
-
-          <Animated.View style={{ transform: [{ scale }], opacity, marginVertical: spacing.xl }}>
-            <RankEmblem tier={tier} size={104} division={(division ?? undefined) as any} showPips />
+          <Animated.View style={{ transform: [{ scale }], opacity }}>
+            {promo ? (
+              <MetalRankCard
+                tier={tier}
+                division={division}
+                width={cardWidth}
+                label={myGroup?.name ?? null}
+                left="Promoted"
+                right={mmr != null ? `${Math.round(mmr).toLocaleString()} FP` : null}
+                still={reduceMotion}
+              />
+            ) : (
+              <RankEmblem tier={tier} size={104} division={(division ?? undefined) as any} showPips />
+            )}
           </Animated.View>
-
-          <AppText style={styles.rankText}>
-            {tier}{division ? ` ${ROMAN[division]}` : ''}
+          {promo ? null : <AppText style={styles.rankText}>{`${tier}${division ? ` ${ROMAN[division]}` : ''}`}</AppText>}
+          <AppText variant="body" style={styles.subcopy}>
+            {promo ? 'Your week paid off. Nobody hands this out.' : 'A soft week cost you ground. One strong week puts it right back.'}
           </AppText>
-          <AppText variant="body" color="secondary" style={styles.subcopy}>
-            {promo
-              ? 'Your week paid off. Keep your group moving and defend the climb.'
-              : 'A soft week cost you ground. One strong week puts it right back.'}
-          </AppText>
-
-          <View style={styles.recap}>
-            {/* This is the CUMULATIVE career total (RankChangeWatcher passes
-                state.mmr), not the week's earnings. Labelled "this week's
-                result" it read as a single week worth 3,517 FP when the real
-                week was +26 (reported 2026-08-31). */}
-            <AppText variant="eyebrow" color="muted">Total Fitness Points</AppText>
-            <AppText variant="statBig" style={{ color: accent, marginTop: 4 }}>
-              {mmr != null ? `${Math.round(mmr).toLocaleString()} FP` : `${tier}${division ? ` ${ROMAN[division]}` : ''}`}
-            </AppText>
-          </View>
         </View>
 
         <View style={styles.actions}>
-          <TouchableOpacity style={[styles.shareBtn, { backgroundColor: accent }]} onPress={share} activeOpacity={0.85}>
-            <AppText variant="rowTitle" style={{ color: promo ? '#3D2C05' : '#FFFFFF' }}>
+          <TouchableOpacity style={[styles.shareBtn, { backgroundColor: promo ? colors.primary : colors.danger }]} onPress={share} activeOpacity={0.85}>
+            <AppText variant="rowTitle" style={{ color: promo ? colors.onPrimary : colors.textPrimary }}>
               {promo ? 'Share with your group' : 'Plan my comeback'}
             </AppText>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.continueBtn} onPress={() => navigation.goBack()} activeOpacity={0.7}>
+          {promo && user && myGroup && myCode ? (
+            <TouchableOpacity
+              style={styles.inviteBtn}
+              onPress={() => void textInvite({ uid: user.uid, groupId: myGroup.groupId, groupName: myGroup.name, code: myCode })}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+            >
+              <AppText variant="rowTitle" color="primary">Invite someone to chase you</AppText>
+            </TouchableOpacity>
+          ) : null}
+          <TouchableOpacity style={styles.continueBtn} onPress={() => { navigation.goBack(); if (promo) void askForRatingAfterWin(); }} activeOpacity={0.7}>
             <AppText variant="rowTitle" color="secondary">Continue</AppText>
           </TouchableOpacity>
         </View>
@@ -142,20 +146,10 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   safe: { flex: 1, paddingHorizontal: spacing.xl },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  eyebrow: { letterSpacing: 2, fontSize: 12 },
-  rankText: { fontSize: 44, lineHeight: 46, fontFamily: display.extrabold, textTransform: 'uppercase', color: colors.textPrimary },
-  subcopy: { textAlign: 'center', marginTop: spacing.md, lineHeight: 21, paddingHorizontal: spacing.base },
-  recap: {
-    marginTop: spacing.xxl,
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.borderCard,
-    paddingVertical: spacing.lg,
-  },
+  rankText: { marginTop: spacing.xl, fontSize: 44, lineHeight: 46, fontFamily: display.extrabold, textTransform: 'uppercase', color: colors.textPrimary },
+  subcopy: { textAlign: 'center', color: colors.onWash, marginTop: spacing.xl, lineHeight: 21, paddingHorizontal: spacing.base },
   actions: { gap: spacing.sm, paddingBottom: spacing.base },
   shareBtn: { height: 54, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
+  inviteBtn: { height: 50, borderRadius: radius.button, borderWidth: 1, borderColor: colors.dashedBorder, alignItems: 'center', justifyContent: 'center' },
   continueBtn: { height: 48, alignItems: 'center', justifyContent: 'center' },
 });

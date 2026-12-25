@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Share, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { Icon } from 'react-native-paper';
 import Text from '../ui/Text';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 
-import { buildInviteMessage } from '../../services/groups';
+import AppText from '../ui/AppText';
+import Card from '../ui/Card';
+import InviteSeats, { useInviteSeats } from '../social/InviteSeats';
+import { textInvite } from '../../services/invites';
 import { colors } from '../../theme/colors';
 
 /**
@@ -21,37 +24,34 @@ import { colors } from '../../theme/colors';
  * reason to text someone an invite. "Not now" snoozes 14 days.
  */
 
-export function InviteFirstCard({ groupName, joinCode }: { groupName: string; joinCode: string }) {
+export function InviteFirstCard({ uid, groupId, groupName, joinCode }: { uid: string; groupId: string; groupName: string; joinCode: string }) {
+  const seats = useInviteSeats(uid, groupId);
   const [copied, setCopied] = useState(false);
-  const share = async () => {
-    await Share.share({ message: buildInviteMessage(groupName, joinCode) }).catch(() => {});
-  };
+  const share = () => textInvite({ uid, groupId, groupName, code: joinCode });
   const copy = async () => {
     await Clipboard.setStringAsync(joinCode).catch(() => {});
     void Haptics.selectionAsync().catch(() => {});
     setCopied(true);
   };
   return (
-    <View style={[styles.wrap, { borderColor: colors.primary }]}>
-      <View style={styles.row}>
-        <View style={styles.iconWrap}>
-          <Icon source="account-multiple-plus-outline" size={22} color={colors.primary} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>It's just you in {groupName}</Text>
-          <Text style={styles.sub}>Streaks last longer when someone's watching. Invite one person to get it going.</Text>
-        </View>
+    <Card tier="hero" style={{ marginBottom: 16, gap: 16 }}>
+      <View>
+        <AppText variant="cardTitle" color="primary">Bring your five</AppText>
+        <AppText variant="body" color="secondary" style={{ marginTop: 4, lineHeight: 21 }}>
+          {`It's just you in ${groupName}. When someone joins, you both get a streak freeze.`}
+        </AppText>
       </View>
+      <InviteSeats uid={uid} groupId={groupId} groupName={groupName} code={joinCode} filled={seats.filled} joined={seats.joined} />
       <View style={styles.actions}>
         <TouchableOpacity onPress={() => void copy()} style={styles.code} activeOpacity={0.8} accessibilityLabel="Copy join code">
           <Text style={styles.codeText}>{joinCode}</Text>
           <Icon source={copied ? 'check' : 'content-copy'} size={14} color={colors.textSecondary} />
         </TouchableOpacity>
         <TouchableOpacity onPress={() => void share()} style={styles.btn} activeOpacity={0.85} accessibilityRole="button">
-          <Text style={styles.btnText}>Share invite</Text>
+          <Text style={styles.btnText}>Text a friend</Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </Card>
   );
 }
 

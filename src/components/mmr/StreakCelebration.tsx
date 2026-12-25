@@ -20,6 +20,7 @@ import { colors, radius, spacing } from '../../theme';
 import { duration, easing, spring } from '../../theme/motion';
 import { enqueueCelebration } from '../../services/celebrationQueue';
 import ShareCardHost, { type ShareCardHandle } from '../share/ShareCard';
+import { askForRatingAfterWin } from '../../services/rating';
 import { APP_STORE_URL, inviteUrl } from '../../constants/links';
 import { inviteCodeOf } from '../../services/groups';
 import AppText from '../ui/AppText';
@@ -245,6 +246,7 @@ export default function StreakCelebration() {
         setMoment(null);
         stageDone.current?.();
         stageDone.current = null;
+        if (mode.kind === 'milestone' && mode.m >= 7) void askForRatingAfterWin();
       }
     });
 
@@ -273,9 +275,9 @@ export default function StreakCelebration() {
     const link = code ? inviteUrl(code) : APP_STORE_URL;
     void shareRef.current?.share(
       {
-        eyebrow: 'DAY STREAK',
+        eyebrow: 'Day streak',
         big: String(moment.streak),
-        title: big ? copy.title : `${moment.streak} ${moment.streak === 1 ? 'day' : 'days'} straight.`,
+        title: big ? copy.title : 'And counting.',
         sub: big ? copy.sub : "Logged every day. Rest days count, excuses don't.",
         groupName: g?.name ?? null,
         inviteCode: code,

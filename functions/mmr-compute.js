@@ -21,6 +21,7 @@
  */
 const { FieldValue, Timestamp } = require('firebase-admin/firestore');
 const core = require('./mmr-core');
+const { freezePool } = require('./invite-reward');
 const { celebrateGoalCompletion, celebrateTierPromotion, notifyCheckpoint } = require('./celebrations');
 const { awardBadges } = require('./badges');
 
@@ -623,10 +624,12 @@ async function computeUserWeek(db, { uid, weekId, seasonId: seasonIdIn, apply = 
     const onVacation = weeklyData?.vacation === true || hibShield || holidayWeek;
 
     // Freeze mechanics only at week CLOSE — mid-week state never consumes/earns.
-    const freezeUsed = !isCurrentWeek && !completedWeek && !onVacation && streakBefore > 0 && freezeBefore > 0;
+    // Invite grants for this week join the pool (invite-reward.js).
+    const freezeHeld = freezePool(freezeBefore, userData?.freezeGrants, weekId);
+    const freezeUsed = !isCurrentWeek && !completedWeek && !onVacation && streakBefore > 0 && freezeHeld > 0;
     const streakAfter = completedWeek ? streakBefore + 1 : freezeUsed || onVacation ? streakBefore : 0;
-    const freezeEarned = !isCurrentWeek && completedWeek && streakAfter >= 4 && streakAfter % 4 === 0 && freezeBefore < 2;
-    const freezeAfter = Math.max(0, Math.min(2, freezeBefore + (freezeEarned ? 1 : 0) - (freezeUsed ? 1 : 0)));
+    const freezeEarned = !isCurrentWeek && completedWeek && streakAfter >= 4 && streakAfter % 4 === 0 && freezeHeld < 2;
+    const freezeAfter = Math.max(0, Math.min(2, freezeHeld + (freezeEarned ? 1 : 0) - (freezeUsed ? 1 : 0)));
     const S = core.streakMultiplier(streakAfter);
 
     const firstWeek = core.firstWeekGrace(weekId, firstWeekId);

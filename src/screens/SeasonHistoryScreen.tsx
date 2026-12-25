@@ -41,11 +41,10 @@ export default function SeasonHistoryScreen() {
     const code = inviteCodeOf(g);
     void shareRef.current?.share(
       {
-        eyebrow: `SEASON ${seasonId}`,
+        eyebrow: `Season ${seasonId}`,
         big: rank,
         title: 'Season finished.',
         sub: fp != null ? `${Math.round(fp)} FP, earned a week at a time.` : 'Earned a week at a time.',
-        accent: colors.rankGold,
         rank: emblem,
         groupName: g?.name ?? null,
         inviteCode: code,

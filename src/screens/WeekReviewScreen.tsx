@@ -6,6 +6,8 @@ import Text from '../components/ui/Text';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { textInvite } from '../services/invites';
+import { askForRatingAfterWin } from '../services/rating';
 import { SHOWN_KEY_PREFIX } from '../components/mmr/WeekReviewLauncher';
 
 import { AuthContext } from '../store/AuthContext';
@@ -187,9 +189,11 @@ export default function WeekReviewScreen({ route, navigation }: Props) {
   // a story post is also a way into the group. Offered for a week worth
   // showing (FP went up); nobody posts a missed week.
   const canShare = delta > 0;
+  const myGroup = groups.find((x) => x.groupId === activeGroupId);
+  const myCode = inviteCodeOf(myGroup);
   const shareWeek = () => {
-    const g = groups.find((x) => x.groupId === activeGroupId);
-    const code = inviteCodeOf(g);
+    const g = myGroup;
+    const code = myCode;
     const week = weekNumber(summary.weekId);
     const third =
       myTeamRank && team.length > 1
@@ -197,11 +201,11 @@ export default function WeekReviewScreen({ route, navigation }: Props) {
         : { value: String(Math.round(summary.minutesDone)), label: 'minutes' };
     void shareRef.current?.share(
       {
-        eyebrow: `WEEK ${week}`,
+        eyebrow: `Week ${week}`,
         big: `+${delta}`,
         title: summary.completedWeek ? 'Week completed.' : 'FP earned.',
         sub: summary.streakAfter > 1 ? `${rankLabel(summary.rankAfter)}. ${summary.streakAfter} weeks in a row.` : rankLabel(summary.rankAfter),
-        accent: colors.success,
+        tier: tierAfter,
         stats: [
           { value: String(summary.workoutsDone), label: summary.workoutsDone === 1 ? 'workout' : 'workouts' },
           third,
@@ -244,7 +248,7 @@ export default function WeekReviewScreen({ route, navigation }: Props) {
           <Text style={styles.eyebrow}>LAST WEEK IN REVIEW</Text>
           <Text style={styles.headerTitle}>Week {weekNumber(summary.weekId)}</Text>
         </View>
-        <TouchableOpacity onPress={() => navigation.goBack()} hitSlop={12} style={styles.closeBtn} accessibilityLabel="Close">
+        <TouchableOpacity onPress={() => { navigation.goBack(); if (summary.completedWeek) void askForRatingAfterWin(); }} hitSlop={12} style={styles.closeBtn} accessibilityLabel="Close">
           <Icon source="close" size={22} color={colors.textSecondary} />
         </TouchableOpacity>
       </View>
@@ -402,6 +406,16 @@ export default function WeekReviewScreen({ route, navigation }: Props) {
               <Text style={styles.shareText}>Share my week</Text>
             </TouchableOpacity>
           ) : null}
+          {summary.completedWeek && user && myGroup && myCode ? (
+            <TouchableOpacity
+              style={styles.inviteBtn}
+              activeOpacity={0.85}
+              onPress={() => void textInvite({ uid: user.uid, groupId: myGroup.groupId, groupName: myGroup.name, code: myCode })}
+              accessibilityRole="button"
+            >
+              <Text style={styles.shareText}>Invite someone for next week</Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
       </ScrollView>
       <ShareCardHost ref={shareRef} />
@@ -489,5 +503,6 @@ const styles = StyleSheet.create({
   ctaBtn: { marginTop: spacing.base, backgroundColor: colors.primary, borderRadius: 12, paddingVertical: 13, alignItems: 'center' },
   ctaText: { color: colors.onPrimary, fontSize: 15, fontWeight: '700' },
   shareBtn: { marginTop: spacing.sm, flexDirection: 'row', gap: 8, borderRadius: 12, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface2 },
+  inviteBtn: { marginTop: spacing.sm, height: 44, alignItems: 'center', justifyContent: 'center' },
   shareText: { color: colors.textPrimary, fontSize: 15, fontWeight: '700' },
 });

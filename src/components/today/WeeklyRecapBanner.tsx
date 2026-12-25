@@ -71,7 +71,7 @@ export default function WeeklyRecapBanner({ onOpen }: Props) {
   const deltaColor = delta > 0 ? colors.success : delta < 0 ? colors.danger : colors.textSecondary;
 
   const rankChangeLabel = summary.promotion
-    ? `🎉 Promoted to ${summary.promotion.to?.tier}${summary.promotion.to?.division ? ` ${ROMAN[summary.promotion.to.division]}` : ''}!`
+    ? `Promoted to ${summary.promotion.to?.tier}${summary.promotion.to?.division ? ` ${ROMAN[summary.promotion.to.division]}` : ''}!`
     : summary.demotion
       ? `Dropped to ${summary.demotion.to?.tier}${summary.demotion.to?.division ? ` ${ROMAN[summary.demotion.to.division]}` : ''}`
       : summary.completedWeek
@@ -86,7 +86,7 @@ export default function WeeklyRecapBanner({ onOpen }: Props) {
         <Icon source="calendar-week" size={18} color={colors.primary} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.title}>Last week: {deltaLabel}</Text>
+        <Text style={styles.title}>Last week</Text>
         <Text style={styles.body}>{rankChangeLabel}</Text>
       </View>
       <Text style={[styles.deltaChip, { color: deltaColor }]}>{deltaLabel}</Text>
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginTop: 18,
+    marginBottom: 16,
     backgroundColor: colors.primaryTint,
     borderWidth: 1,
     borderColor: 'rgba(242,237,228,0.35)',

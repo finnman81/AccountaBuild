@@ -1,13 +1,13 @@
 import React, { useMemo } from 'react';
-import { View, TouchableOpacity } from 'react-native';
-import { Button } from 'react-native-paper';
+import { StyleSheet, View } from 'react-native';
+import { Icon } from 'react-native-paper';
+import AppText from '../ui/AppText';
 import Card from '../ui/Card';
-import Text from '../ui/Text';
-import ProgressBar from '../ui/ProgressBar';
+import PressableScale from '../ui/PressableScale';
 import AnimatedNumber from '../ui/AnimatedNumber';
 import { colors } from '../../theme/colors';
 import { spacing } from '../../theme/spacing';
-import { radius } from '../../theme/radius';
+import { typography } from '../../theme/typography';
 import type { MmrProjection } from '../../services/mmrProjection';
 import { bandForMMR, bandOrderIndex } from '../../mmr/ranks';
 
@@ -16,18 +16,19 @@ type Props = {
   /** Current daily streak (days) — powers the bad-week salvage line. */
   dailyStreak?: number;
   onViewDetails?: () => void;
+  /** Rows for the week's habits, above the link. */
+  children?: React.ReactNode;
 };
 
-export default function WeeklyTrajectoryCard({ projection, dailyStreak = 0, onViewDetails }: Props) {
-  const { status, statusColor, statusText, weekCompletion, primaryParts, secondaryLine, hintLine } = useMemo(() => {
+export default function WeeklyTrajectoryCard({ projection, dailyStreak = 0, onViewDetails, children }: Props) {
+  const { status, statusColor, statusText, primaryParts, rankPhrase, hintLine } = useMemo(() => {
     if (!projection) {
       return {
         status: 'unknown' as const,
         statusColor: colors.textMuted,
-        statusText: 'No projection',
-        weekCompletion: 0,
-        primaryParts: { sign: null as string | null, delta: null as number | null, suffix: '-' },
-        secondaryLine: '-',
+        statusText: 'Your score shows up after your first log.',
+        primaryParts: { sign: null as string | null, delta: null as number | null },
+        rankPhrase: 'Log something to start the week',
         hintLine: null as string | null,
       };
     }
@@ -91,14 +92,8 @@ export default function WeeklyTrajectoryCard({ projection, dailyStreak = 0, onVi
           ? `Slipping to ${projectedRankLabel}`
           : `Holding ${projectedRankLabel}`;
     const primaryParts = projection.weekJustStarted
-      ? { sign: null as string | null, delta: null as number | null, suffix: `Holding ${projectedRankLabel}` }
-      : { sign, delta: Math.abs(Math.round(deltaMMR)), suffix: ` FP • ${rankPhrase}` };
-
-    // Secondary line (color-coded)
-    const secondaryLine = statusText;
-
-    // Week completion (estimate based on A_total - simplified)
-    const weekCompletion = Math.min(100, Math.max(0, Math.round(projection.A_total * 100)));
+      ? { sign: null as string | null, delta: null as number | null }
+      : { sign, delta: Math.abs(Math.round(deltaMMR)) };
 
     // Bad-Monday salvage: the math already forgives a slow start (adherence is
     // weekly totals) — say so. Behind but completable -> show the exact path.
@@ -126,72 +121,47 @@ export default function WeeklyTrajectoryCard({ projection, dailyStreak = 0, onVi
       status,
       statusColor,
       statusText,
-      weekCompletion,
       primaryParts,
-      secondaryLine,
+      rankPhrase,
       hintLine,
     };
   }, [projection, dailyStreak]);
 
   return (
-    <Card flush>
-      <Card.Content>
-        <View style={{ gap: spacing.md }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Text variant="titleMedium" style={{ color: colors.textPrimary, fontWeight: '600' }}>
-              This week
-            </Text>
-            {onViewDetails && (
-              <Button
-                mode="text"
-                compact
-                onPress={onViewDetails}
-                textColor={colors.primary}
-                style={{ marginTop: -spacing.xs, marginRight: -spacing.sm }}
-              >
-                See the math
-              </Button>
-            )}
+    <Card tier="hero" style={{ gap: spacing.base }}>
+      <View style={styles.head}>
+        <AppText variant="cardTitle" color="primary">This week</AppText>
+        {primaryParts.delta != null ? (
+          <View style={styles.delta}>
+            <AppText variant="numberMd" color="primary">{primaryParts.sign}</AppText>
+            <AnimatedNumber value={primaryParts.delta} style={[typography.numberMd, { color: colors.textPrimary }]} />
+            <AppText variant="numberMd" color="primary"> FP</AppText>
           </View>
-
-          <View style={{ gap: spacing.xs }}>
-            <Text variant="bodyMedium" style={{ color: colors.textPrimary }}>
-              {primaryParts.delta != null ? (
-                <>
-                  {primaryParts.sign}
-                  <AnimatedNumber value={primaryParts.delta} />
-                </>
-              ) : null}
-              {primaryParts.suffix}
-            </Text>
-            <Text variant="bodySmall" style={{ color: statusColor }}>
-              {secondaryLine}
-            </Text>
-            {hintLine ? (
-              <Text variant="bodySmall" style={{ color: colors.textSecondary }}>
-                {hintLine}
-              </Text>
-            ) : null}
-            {projection && projection.whatIf.workout > 0 ? (
-              <Text variant="bodySmall" style={{ color: colors.rankGold }}>
-                🏋️ Your next workout is worth ≈ +{projection.whatIf.workout} FP
-              </Text>
-            ) : null}
-          </View>
-
-          <View style={{ gap: spacing.xs }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text variant="labelSmall" style={{ color: colors.textSecondary }}>
-                On pace
-              </Text>
-              <Text variant="labelSmall" style={{ color: colors.textSecondary }}>
-                <AnimatedNumber value={weekCompletion} />%
-              </Text>
-            </View>
-            <ProgressBar progress={weekCompletion / 100} height={6} />
-          </View>
-        </View>
-      </Card.Content>
+        ) : null}
+      </View>
+      <View style={{ gap: 4 }}>
+        <AppText variant="rowTitle" color="primary">{rankPhrase}</AppText>
+        {/* Color only when something is wrong; a good week doesn't need it. */}
+        <AppText variant="body" color="secondary" style={[styles.text, status === 'risk' ? { color: statusColor } : null]}>{statusText}</AppText>
+        {hintLine ? <AppText variant="body" color="secondary" style={styles.text}>{hintLine}</AppText> : null}
+        {projection && projection.whatIf.workout > 0 ? (
+          <AppText variant="body" color="secondary" style={styles.text}>{`Your next workout is worth about ${projection.whatIf.workout} FP.`}</AppText>
+        ) : null}
+      </View>
+      {children}
+      {onViewDetails ? (
+        <PressableScale onPress={onViewDetails} style={styles.link} accessibilityRole="button">
+          <AppText variant="rowTitle" color="primary">See the math</AppText>
+          <Icon source="chevron-right" size={20} color={colors.textMuted} />
+        </PressableScale>
+      ) : null}
     </Card>
   );
 }
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  delta: { flexDirection: 'row', alignItems: 'baseline' },
+  text: { lineHeight: 21 },
+  link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: spacing.md, minHeight: 36 },
+});

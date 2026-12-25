@@ -3,7 +3,8 @@ import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import AppText from '../ui/AppText';
 import Card from '../ui/Card';
-import { colors, radius, spacing } from '../../theme';
+import ProgressBar from '../ui/ProgressBar';
+import { colors, spacing } from '../../theme';
 
 export type GoalChip = {
   key: 'workouts' | 'calories' | 'weight';
@@ -23,11 +24,7 @@ export type GoalRow = {
 
 type Status = 'done' | 'onPace' | 'offPace' | 'behind';
 
-const EMOJI: Record<GoalChip['key'], string> = {
-  workouts: String.fromCodePoint(0x1f4aa),
-  calories: String.fromCodePoint(0x1f37d, 0xfe0f),
-  weight: String.fromCodePoint(0x2696, 0xfe0f),
-};
+const NAME: Record<GoalChip['key'], string> = { workouts: 'workouts', calories: 'calorie days', weight: 'weigh-ins' };
 
 const ORDER: Record<Status, number> = { behind: 0, offPace: 1, onPace: 2, done: 3 };
 const LABEL: Record<Status, string> = { behind: 'Behind', offPace: 'Off pace', onPace: 'On pace', done: 'Done' };
@@ -84,54 +81,44 @@ export default function GoalBoard({
   return (
     <Card>
       <View style={styles.head}>
-        <AppText variant="rowTitle" color="primary">Goal board</AppText>
+        <AppText variant="cardTitle" color="primary">Goal board</AppText>
         {withStatus.length ? (
-          <AppText variant="rowSubtitle" color={onTrack === withStatus.length ? 'success' : 'muted'}>
+          <AppText variant="stat" color={onTrack === withStatus.length ? 'success' : 'secondary'}>
             {`${onTrack} of ${withStatus.length} on pace`}
           </AppText>
         ) : null}
       </View>
-      <AppText variant="rowSubtitle" color="secondary" style={{ marginTop: 2 }}>
-        {withStatus.length ? 'Weekly goals by member. Tap a name to send a nudge.' : 'No goals set yet. Members set weekly targets in Goals.'}
-      </AppText>
+      {withStatus.length ? null : (
+        <AppText variant="body" color="secondary" style={{ marginTop: 4 }}>No goals set yet. Members set weekly targets in Goals.</AppText>
+      )}
 
-      {withStatus.length ? (
-        <View style={styles.rows}>
-          {withStatus.map(({ row, status }) => (
-            <TouchableOpacity
-              key={row.uid}
-              activeOpacity={0.7}
-              onPress={() => (row.isMe ? onPressMe() : onPressMember(row.uid))}
-              style={styles.row}
-            >
-              <View style={styles.nameCol}>
-                <AppText variant="rowSubtitle" color={row.isMe ? 'accent' : 'primary'} numberOfLines={1}>
-                  {row.isMe ? 'You' : row.name}
-                </AppText>
-              </View>
-              <View style={styles.chips}>
-                {row.chips.map((c) => {
-                  const hit = c.done >= c.goal;
-                  return (
-                    <View key={c.key} style={[styles.chip, hit && styles.chipHit]}>
-                      <AppText style={styles.chipEmoji}>{EMOJI[c.key]}</AppText>
-                      <AppText variant="label" color={hit ? 'success' : 'primary'} style={styles.chipText}>
-                        {`${c.done}/${c.goal}`}
-                      </AppText>
-                    </View>
-                  );
-                })}
-              </View>
-              <AppText variant="label" style={[styles.status, { color: statusColor(status) }]} numberOfLines={1}>
-                {LABEL[status]}
-              </AppText>
-            </TouchableOpacity>
-          ))}
-        </View>
-      ) : null}
+      {withStatus.map(({ row, status }, i) => (
+        <TouchableOpacity
+          key={row.uid}
+          activeOpacity={0.7}
+          onPress={() => (row.isMe ? onPressMe() : onPressMember(row.uid))}
+          style={[styles.row, i > 0 && styles.divided]}
+          accessibilityRole="button"
+          accessibilityLabel={`${row.isMe ? 'You' : row.name}, ${LABEL[status]}`}
+        >
+          <View style={styles.line}>
+            <AppText variant="rowTitle" color="primary" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {row.isMe ? 'You' : row.name}
+            </AppText>
+            {/* On pace is the normal case, so only the exceptions get a word. */}
+            {status === 'onPace' ? null : (
+              <AppText variant="cardLabel" style={{ color: statusColor(status) }}>{LABEL[status]}</AppText>
+            )}
+          </View>
+          <AppText variant="cardLabel" color="secondary" style={styles.detail} numberOfLines={1}>
+            {row.chips.map((c) => `${c.done}/${c.goal} ${NAME[c.key]}`).join('   ')}
+          </AppText>
+          <ProgressBar progress={row.done / row.goal} height={4} color={statusColor(status)} />
+        </TouchableOpacity>
+      ))}
 
       {noGoals.length ? (
-        <AppText variant="rowSubtitle" color="muted" style={styles.noGoals}>
+        <AppText variant="cardLabel" color="muted" style={styles.noGoals}>
           {`No goals yet: ${noGoals.join(', ')}`}
         </AppText>
       ) : null}
@@ -140,23 +127,10 @@ export default function GoalBoard({
 }
 
 const styles = StyleSheet.create({
-  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  rows: { marginTop: spacing.md },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, gap: spacing.sm },
-  nameCol: { width: 78 },
-  chips: { flex: 1, flexDirection: 'row', gap: 6 },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderRadius: radius.chip,
-    backgroundColor: colors.surface2,
-  },
-  chipHit: { backgroundColor: colors.successTint },
-  chipEmoji: { fontSize: 11, lineHeight: 14 },
-  chipText: { fontVariant: ['tabular-nums'] },
-  status: { width: 58, textAlign: 'right', fontWeight: '700' },
-  noGoals: { marginTop: spacing.md, lineHeight: 17 },
+  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.xs },
+  row: { paddingVertical: spacing.md },
+  divided: { borderTopWidth: 1, borderTopColor: colors.divider },
+  line: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
+  detail: { fontVariant: ['tabular-nums'], marginTop: 2, marginBottom: spacing.sm },
+  noGoals: { marginTop: spacing.sm, lineHeight: 18 },
 });

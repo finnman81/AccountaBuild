@@ -24,7 +24,9 @@ import { useActiveGroup } from '../store/ActiveGroupContext';
 import { subscribePublicUsers, type PublicUser } from '../services/publicUsers';
 import { subscribeMyCanSeeUids } from '../services/visibility';
 import { subscribeGroupLogsSince, daysAgoYYYYMMDD, type GroupLog } from '../services/logs';
-import { DEFAULT_TZ, isoWeekIdInTz, isoWeekRangeInTz, nextIsoWeekId } from '../mmr/time';
+import { DEFAULT_TZ, isoWeekIdInTz, isoWeekRangeInTz, nextIsoWeekId, yyyyMmDdInTz } from '../mmr/time';
+import ChallengeDial from '../components/challenge/ChallengeDial';
+import { challengeDays } from '../viewmodels/challengeDays';
 import { isValidYYYYMMDD } from '../utils/dates';
 import AppText from '../components/ui/AppText';
 import Avatar from '../components/ui/Avatar';
@@ -137,6 +139,14 @@ export default function ChallengeScreen({ route, navigation }: Props) {
     return buildChallengeStandings({ elapsedWeekIds: elapsed, memberUids, publicUsers: pub, canSee, myUid, logs });
   }, [challenge, progress, memberUids, pub, canSee, myUid, logs]);
 
+  // Day by day for a short challenge. Past six weeks the marks are too thin to
+  // read, so longer ones keep the plain progress bar.
+  const daysFor = (uid: string) =>
+    challenge && progress && progress.total <= 6
+      ? challengeDays({ startDate: progress.startDate, weeks: progress.total, today: yyyyMmDdInTz(new Date(), DEFAULT_TZ), ended: progress.phase === 'ended', logs: logs.filter((l) => l.uid === uid) })
+      : null;
+  const myDays = daysFor(myUid);
+
   const startEditor = (existing?: GroupChallenge | null) => {
     setName(existing?.name ?? 'Group Challenge');
     setDurationWeeks(existing?.durationWeeks ?? 12);
@@ -235,7 +245,7 @@ Code: ${code}`;
   const statusLine = () => {
     if (!progress) return '';
     if (progress.phase === 'upcoming') return `Starts ${prettyDate(progress.startDate)}`;
-    if (progress.phase === 'ended') return `Ended · ${progress.total} weeks`;
+    if (progress.phase === 'ended') return `Ended after ${progress.total} weeks`;
     return `Week ${progress.week} of ${progress.total}`;
   };
 
@@ -352,11 +362,20 @@ Code: ${code}`;
             {/* Challenge header card */}
             <View style={styles.heroCard}>
               <AppText variant="pageTitle" color="primary" numberOfLines={1}>{challenge.name}</AppText>
-              <AppText variant="rowSubtitle" color="accent" style={{ marginTop: 2 }}>{statusLine()}</AppText>
+              {progress!.phase !== 'upcoming' ? <AppText variant="rowSubtitle" color="accent" style={{ marginTop: 2 }}>{statusLine()}</AppText> : null}
               <AppText variant="rowSubtitle" color="muted" style={{ marginTop: 2 }}>
-                {prettyDate(progress!.startDate)} – {prettyDate(progress!.endDate)}
+                {prettyDate(progress!.startDate)} to {prettyDate(progress!.endDate)}
               </AppText>
-              {progress!.phase !== 'upcoming' ? (
+              {myDays ? (
+                <View style={styles.dialWrap}>
+                  <ChallengeDial
+                    size={248}
+                    marks={myDays.marks}
+                    big={String(myDays.phase === 'upcoming' ? myDays.toGo : myDays.logged)}
+                    caption={myDays.phase === 'upcoming' ? (myDays.toGo === 1 ? 'day to go' : 'days to go') : `of ${myDays.total} days logged`}
+                  />
+                </View>
+              ) : progress!.phase !== 'upcoming' ? (
                 <View style={styles.progressTrack}>
                   <View style={[styles.progressFill, { width: `${Math.min(100, Math.round((progress!.week / progress!.total) * 100))}%` }]} />
                 </View>
@@ -373,20 +392,36 @@ Code: ${code}`;
               </View>
             ) : (
               <View style={styles.group}>
-                {standings.map((r, i) => (
+                {standings.map((r, i) => {
+                  // Day marks only for people whose logs this member may see.
+                  const days = r.isMe || canSee.has(r.uid) ? daysFor(r.uid) : null;
+                  return (
                   <View key={r.uid} style={[styles.row, i < standings.length - 1 && styles.rowDivider]}>
                     <AppText variant="rowTitle" color={r.rank <= 3 ? 'accent' : 'muted'} style={styles.rankNum}>{r.rank}</AppText>
                     <Avatar photoURL={r.photoURL} name={r.name} size={36} />
                     <View style={{ flex: 1 }}>
                       <AppText variant="rowTitle" color="primary" numberOfLines={1}>{r.name}{r.isMe ? ' (You)' : ''}</AppText>
                       <AppText variant="rowSubtitle" color="muted">
-                        {r.weeksCompleted}/{r.weeksElapsed} wks · {r.bankedPct != null ? `${r.bankedPct}% banked this wk` : `${r.avgCompliance}% of own goals`}
+                        {days ? `${days.logged} of ${days.day} days, ` : ''}{r.bankedPct != null ? `${r.bankedPct}% of this week` : `${r.avgCompliance}% of own goals`}
                       </AppText>
+                      {days ? (
+                        <View style={styles.weekBars}>
+                          {Array.from({ length: days.total / 7 }, (_, w) => {
+                            const hit = days.marks.slice(w * 7, w * 7 + 7).filter((m) => m === 'on').length;
+                            return (
+                              <View key={w} style={styles.weekBar}>
+                                <View style={[styles.weekFill, { width: `${Math.round((hit / 7) * 100)}%` }]} />
+                              </View>
+                            );
+                          })}
+                        </View>
+                      ) : null}
                     </View>
                     <AppText variant="numberMd" color="primary">{r.points}</AppText>
                   </View>
-                ))}
-                <AppText variant="label" color="muted" style={styles.pointsNote}>Points = weekly compliance summed across elapsed weeks, scored vs each member's own goals.</AppText>
+                  );
+                })}
+                <AppText variant="label" color="muted" style={styles.pointsNote}>Points add up each week from how much of their own goals a member hit.</AppText>
               </View>
             )}
 
@@ -424,6 +459,10 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     marginTop: spacing.sm,
   },
+  dialWrap: { alignItems: 'center', marginTop: spacing.lg, marginBottom: spacing.sm },
+  weekBars: { flexDirection: 'row', gap: 4, marginTop: 6 },
+  weekBar: { width: 28, height: 4, borderRadius: 2, backgroundColor: '#343B4B', overflow: 'hidden' },
+  weekFill: { height: 4, backgroundColor: colors.primary },
   progressTrack: { height: 6, borderRadius: 999, backgroundColor: colors.surface2, marginTop: spacing.md, overflow: 'hidden' },
   progressFill: { height: 6, borderRadius: 999, backgroundColor: colors.primary },
   sectionLabel: { marginTop: spacing.lg, marginBottom: spacing.sm, marginLeft: spacing.xs },
