@@ -1241,6 +1241,16 @@ exports.restartBroadcast = onSchedule(
   },
 );
 
+// One-shot: "Your 2026 is ready", Mon 12/28/2026 10 AM ET (year-recap-push.js).
+// Date-checked and marker-guarded; delete after it runs.
+exports.yearRecapPush = onSchedule(
+  { schedule: '0 10 28 12 *', timeZone: TZ, timeoutSeconds: 300, memory: '256MiB', retryCount: 2 },
+  async () => {
+    const r = await require('./year-recap-push').runYearRecapPush(db, new Date());
+    console.log('[yearRecapPush]', JSON.stringify(r));
+  },
+);
+
 // Recruit contest scoreboard: re-check qualification (3 log days in a new
 // member's first 7) and rewrite public standings. Cheap at this size.
 exports.contestTally = onSchedule(
