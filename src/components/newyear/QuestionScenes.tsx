@@ -11,7 +11,7 @@ import { reminderBodyFor, REMINDER_STYLES, type ReminderStyle } from '../../serv
 import type { NewYearData, NotifAnswers } from '../../services/newYear';
 import { colors, radius, spacing } from '../../theme';
 import { typography } from '../../theme/typography';
-import { clockParts, clockShort, suggestedDays, type NewYearAnswers } from '../../viewmodels/newYear';
+import { clockParts, clockShort, hoursLabel, suggestedDays, type NewYearAnswers } from '../../viewmodels/newYear';
 import { Big, buzz, Choice, DayMarks, EASE, FIRST_HOUR, HourBars, MARK_OFF, Pop, PushRow, Rise, useCompact } from './parts';
 
 const YES_NO = [[true, 'Yes'], [false, 'Not this year']] as const;
@@ -51,24 +51,39 @@ function Fill({ pct, delay, bonus }: { pct: number; delay: number; bonus?: boole
   return <Animated.View style={[{ height: '100%', backgroundColor: bonus ? colors.primary : MARK_OFF, marginLeft: bonus ? 3 : 0 }, anim]} />;
 }
 
-export function RuleScene() {
-  const rows = [['Under 45 min', 'Full FP', 0], ['45 min', '+15%', 15], ['75 min or more', '+30%', 30]] as const;
+function RuleBlock({ head, rows, from, i }: { head: string; rows: Array<[string, number]>; from: number; i: number }) {
+  const compact = useCompact();
+  return (
+    <Rise i={i} style={{ marginTop: compact ? 14 : 28, gap: compact ? 10 : 18 }}>
+      <AppText variant="rowTitle" color="secondary">{head}</AppText>
+      {rows.map(([name, bonus], k) => (
+        <View key={name} accessible accessibilityLabel={`${head}, ${name}: ${bonus}% more`}>
+          <View style={[styles.ruleHead, compact && { marginBottom: 5 }]}>
+            <Text style={styles.ruleName}>{name}</Text>
+            <Text style={styles.ruleGain}>{`+${bonus}%`}</Text>
+          </View>
+          <View style={[styles.ruleTrack, compact && { height: 12 }]}>
+            <Fill pct={70} delay={from + k * 160} />
+            <Fill pct={bonus * 0.7} delay={from + 500 + k * 160} bonus />
+          </View>
+        </View>
+      ))}
+    </Rise>
+  );
+}
+
+/** `days`: their workout goal, or null when they don't track workouts. */
+export function RuleScene({ days: goal }: { days: number | null }) {
+  const n = goal ?? 4;
   return (
     <>
-      <Title>Longer workouts now earn more</Title>
-      <Rise i={1} style={{ marginTop: 34, gap: 26 }}>
-        {rows.map(([name, gain, bonus], k) => (
-          <View key={name} accessible accessibilityLabel={`${name}: ${gain}`}>
-            <View style={styles.ruleHead}>
-              <Text style={styles.ruleName}>{name}</Text>
-              <Text style={[styles.ruleGain, bonus > 0 && { color: colors.primary }]}>{gain}</Text>
-            </View>
-            <View style={styles.ruleTrack}>
-              <Fill pct={70} delay={250 + k * 160} />
-              {bonus ? <Fill pct={bonus * 0.7} delay={750 + k * 160} bonus /> : null}
-            </View>
-          </View>
-        ))}
+      <Title sub="Shorter workouts still earn full FP.">More time earns more</Title>
+      <RuleBlock i={1} from={250} head="In one workout" rows={[['45 min', 15], ['75 min', 30]]} />
+      <RuleBlock i={2} from={650} head="Or across your week" rows={[[hoursLabel(n * 60), 15], [hoursLabel(n * 75), 30]]} />
+      <Rise i={3} style={styles.fact}>
+        <AppText variant="body" color="secondary" style={{ flex: 1 }}>
+          {goal == null ? 'For a goal of 4 days' : <>For your goal of <B>{`${n} ${days(n)}`}</B></>}, an hour each. You get whichever pays more.
+        </AppText>
       </Rise>
     </>
   );
@@ -325,8 +340,8 @@ const styles = StyleSheet.create({
   tryText: { ...typography.button, color: colors.textPrimary },
   ruleHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 9 },
   ruleName: { ...typography.cardTitle, color: colors.textPrimary },
-  ruleGain: { ...typography.cardTitle, color: colors.textSecondary },
-  ruleTrack: { height: 26, borderRadius: 3, backgroundColor: colors.surface, overflow: 'hidden', flexDirection: 'row' },
+  ruleGain: { ...typography.cardTitle, color: colors.primary },
+  ruleTrack: { height: 20, borderRadius: 3, backgroundColor: colors.surface, overflow: 'hidden', flexDirection: 'row' },
   num: { flexDirection: 'row', alignItems: 'flex-end', gap: 14 },
   unit: { ...typography.cardTitle, color: colors.textSecondary, marginBottom: 20 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

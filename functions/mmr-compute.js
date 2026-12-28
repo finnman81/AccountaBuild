@@ -335,12 +335,12 @@ async function computeUserWeek(db, { uid, weekId, seasonId: seasonIdIn, apply = 
 
   // ---- Score goals (identical to the client) ----
   const active = [];
-  let longBoost = 0; // long-workout share of the workouts goal (see mmr-core)
+  let longBoost = 0; // workout-time share of the workouts goal (see mmr-core)
   if ((goals.workouts?.status ?? 'active') === 'active' && Number.isFinite(goals.workouts?.targetWorkoutsPerWeek)) {
     const t = Number(goals.workouts.targetWorkoutsPerWeek);
     const A = core.clamp(0, 1, workoutsCounted / (t || 1));
     const D = core.D_workouts(t);
-    if (core.longWorkoutActiveForWeek(weekId)) longBoost = core.longWorkoutBoost(Object.values(longestByDate), t);
+    if (core.longWorkoutActiveForWeek(weekId)) longBoost = Math.max(core.longWorkoutBoost(Object.values(longestByDate), t), core.weekTimeBoost(minutesDone, workoutDaysDone, t));
     active.push({ id: 'workouts', type: 'workouts', D, A, O: A, score: core.goalScore(D, A, A) + core.K * D * longBoost });
   }
   if ((goals.minutes?.status ?? 'active') === 'active' && Number.isFinite(goals.minutes?.targetMinutesPerWeek)) {

@@ -6,7 +6,7 @@ import { D_calDays, D_minutes, D_workouts, D_weightGain, D_weightLoss, weightV2A
 import { applyRankWithDemotionRules, bandForMMR } from '../mmr/ranks';
 import { lowerTierProgressBonus } from '../mmr/progression';
 import { breadthFactor, combineWeekScore, coreCategoryCount, goalScore } from '../mmr/scoring';
-import { calorieBandActiveForWeek, calorieDaysHitFromTotals, firstWeekGrace, longWorkoutActiveForWeek, longWorkoutBoost, tierGainFactor, workoutDaysActiveForWeek } from '../mmr/adherence';
+import { calorieBandActiveForWeek, calorieDaysHitFromTotals, firstWeekGrace, longWorkoutActiveForWeek, longWorkoutBoost, tierGainFactor, weekTimeBoost, workoutDaysActiveForWeek } from '../mmr/adherence';
 import { DEFAULT_TZ, isoWeekIdInTz, isoWeekRangeInTz, yyyyMmDdInTz } from '../mmr/time';
 import type { Tier } from '../mmr/types';
 import { HOLIDAY_WEEKS } from '../mmr/shields';
@@ -193,6 +193,7 @@ export function computeProjection(
 
   let workoutSessions = 0;
   let minutesDone = 0;
+  let bonusMinutes = 0;
   const workoutDates = new Set<string>();
   const longestByDate: Record<string, number> = {};
   for (const w of params.workouts) {
@@ -200,6 +201,7 @@ export function computeProjection(
     workoutSessions += 1;
     workoutDates.add(w.date);
     minutesDone += w.durationMinutes;
+    if (w.longestMinutes !== 0) bonusMinutes += w.durationMinutes; // 0 = the what-if entry, which promises no bonus
     longestByDate[w.date] = Math.max(longestByDate[w.date] ?? 0, w.longestMinutes ?? w.durationMinutes);
   }
   // From W37 the goal is DAYS TRAINED, not sessions (see adherence.ts). Closed
@@ -231,7 +233,9 @@ export function computeProjection(
     const D = D_workouts(t);
     const O = A;
     // Over elapsedFrac like paceA: the now frame scales the week back down.
-    if (longWorkoutActiveForWeek(params.weekId)) longBoost = longWorkoutBoost(Object.values(longestByDate), t) / elapsedFrac;
+    if (longWorkoutActiveForWeek(params.weekId)) {
+      longBoost = Math.max(longWorkoutBoost(Object.values(longestByDate), t), weekTimeBoost(bonusMinutes, workoutDates.size, t)) / elapsedFrac;
+    }
     active.push({ id: 'workouts', type: 'workouts', D, A, O, score: goalScore(D, A, O) + K * D * longBoost });
   }
 

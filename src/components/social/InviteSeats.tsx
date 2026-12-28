@@ -31,10 +31,10 @@ export function useInviteSeats(uid: string | null | undefined, groupId: string |
   return { filled, joined: joined.slice(0, INVITE_SEATS) };
 }
 
-type Props = { uid: string; groupId: string; groupName: string | null | undefined; code: string; filled: number; joined: string[] };
+type Props = { uid: string; groupId: string; groupName: string | null | undefined; code: string; filled: number; joined: string[]; /** Instead of texting. */ onEmpty?: () => void };
 
 /** Five seats: a face for each person who joined, a tick for each invite out, a plus for the rest. */
-export default function InviteSeats({ uid, groupId, groupName, code, filled, joined }: Props) {
+export default function InviteSeats({ uid, groupId, groupName, code, filled, joined, onEmpty }: Props) {
   const [people, setPeople] = useState<Record<string, PublicUser>>({});
   const joinedKey = joined.join(',');
   const [initials, setInitials] = useState<string[]>([]);
@@ -82,7 +82,7 @@ export default function InviteSeats({ uid, groupId, groupName, code, filled, joi
               key={i}
               scaleTo={0.92}
               style={[styles.seat, styles.empty]}
-              onPress={() => void textInvite({ uid, groupId, groupName, code })}
+              onPress={() => (onEmpty ? onEmpty() : void textInvite({ uid, groupId, groupName, code }))}
               accessibilityRole="button"
               accessibilityLabel="Empty seat, text an invite"
             >

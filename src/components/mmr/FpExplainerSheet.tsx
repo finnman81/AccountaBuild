@@ -47,8 +47,8 @@ const RULES: Array<{ title: string; body: string }> = [
 
 /** Joins the list the week it starts to count (mmr/adherence.ts). */
 const LONG_WORKOUT_RULE = {
-  title: 'Longer workouts earn more',
-  body: 'A workout of 45 minutes adds 15% to that day. 75 minutes adds 30%. Shorter workouts still count in full.',
+  title: 'More time earns more',
+  body: 'A workout of 45 minutes adds 15% to that day. 75 minutes adds 30%. Your week counts too: average an hour per goal day for 15%, or an hour and a quarter for 30%. You get whichever pays more. Shorter workouts still count in full.',
 };
 
 export default function FpExplainerSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {

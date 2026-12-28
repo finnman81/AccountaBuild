@@ -1,7 +1,7 @@
 import { bandForMMR } from '../../src/mmr/ranks';
 import { isoWeekIdInTz, seasonIdFromDate } from '../../src/mmr/time';
 import {
-  averageTrainingDays, clockShort, goalsChanged, NEW_YEAR, newYearOpen, newYearVersion, rankAfterReset, suggestedDays, usualLogHour,
+  averageTrainingDays, clockShort, goalsChanged, hoursLabel, NEW_YEAR, newYearOpen, newYearVersion, rankAfterReset, suggestedDays, usualLogHour,
 } from '../../src/viewmodels/newYear';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -80,5 +80,11 @@ describe('goals picked in the flow count that same week', () => {
     expect(core.newYearLiveGoals('2027-W01', false, me, {})).toBe(false);
     expect(core.newYearLiveGoals('2027-W02', true, me, {})).toBe(false);
     expect(core.newYearLiveGoals('2027-W01', true, {}, {})).toBe(false);
+  });
+});
+
+describe('hoursLabel', () => {
+  it('reads like a person wrote it', () => {
+    expect([60, 240, 300, 225, 45].map(hoursLabel)).toEqual(['1 hour', '4 hours', '5 hours', '3 hr 45 min', '45 min']);
   });
 });

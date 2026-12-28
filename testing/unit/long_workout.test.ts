@@ -29,7 +29,7 @@ const project = (mins: Array<number | number[]>, weekId = WEEK, target = 5) => {
   );
 };
 
-describe('long workout bonus', () => {
+describe('workout time bonus', () => {
   it('starts in 2027-W01, on both sides', () => {
     for (const w of ['2026-W52', '2026-W53', '2027-W01', '2027-W09']) {
       expect(server.longWorkoutActiveForWeek(w)).toBe(w >= WEEK);
@@ -70,6 +70,29 @@ describe('long workout bonus', () => {
     expect(a.A_total).toBe(b.A_total);
     expect(a.completedIfEndedNow).toBe(b.completedIfEndedNow);
     expect(a.penalty).toBe(b.penalty);
+  });
+
+  it('week time: client and server agree', () => {
+    for (let t = 1; t <= 7; t += 1) {
+      for (const mins of [0, t * 60 - 1, t * 60, t * 75 - 1, t * 75, t * 200]) {
+        for (let d = 0; d <= 7; d += 1) expect(client.weekTimeBoost(mins, d, t)).toBeCloseTo(server.weekTimeBoost(mins, d, t), 12);
+      }
+    }
+    expect([239, 240, 299, 300].map((m) => client.weekTimeBoost(m, 4, 4))).toEqual([0, 0.15, 0.15, 0.3]);
+  });
+
+  it('pays the week total when no single workout was long', () => {
+    const short = project([15, 15, 15, 15], WEEK, 4).weekScore;
+    // Two 30s a day, 4 days: 4 hours on a 4 day goal.
+    expect(project([[30, 30], [30, 30], [30, 30], [30, 30]], WEEK, 4).weekScore).toBeCloseTo(short * 1.15, 6);
+    expect(project([[40, 40], [40, 40], [40, 40], [40, 40]], WEEK, 4).weekScore).toBeCloseTo(short * 1.3, 6);
+  });
+
+  it('takes the higher bonus, never both', () => {
+    const short = project([15, 15, 15, 15], WEEK, 4).weekScore;
+    expect(project([90, 90, 90, 90], WEEK, 4).weekScore).toBeCloseTo(short * 1.3, 6);
+    // One huge day of four: a quarter of the bonus, either way you count it.
+    expect(project([300, 0, 0, 0].slice(0, 1), WEEK, 4).weekScore).toBeCloseTo((short / 4) * 1.3, 6);
   });
 
   it('the next-workout figure promises no bonus', () => {

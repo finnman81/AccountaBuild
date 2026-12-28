@@ -199,6 +199,21 @@ function longWorkoutBoost(longestByDay, target) {
   const best = longestByDay.map(longWorkoutShare).sort((a, b) => b - a).slice(0, Math.round(t));
   return best.reduce((a, b) => a + b, 0) / t;
 }
+/**
+ * The same bonus for the week's TOTAL time, so many shorter workouts count
+ * too. Par is an hour per goal day: 4 days = 4 hours pays 15%, 5 hours (a
+ * quarter over, like 75 minutes a day) pays 30%. It pays on the days they did,
+ * so one huge day can't earn a full week's bonus.
+ *
+ * Never added to longWorkoutBoost: the scorer takes whichever is higher, so
+ * 30% stays the most a week can gain.
+ */
+function weekTimeBoost(minutes, daysDone, target) {
+  const t = Math.max(1, Number(target) || 1);
+  const par = minutes / (t * 60);
+  const share = par >= 1.25 ? 0.3 : par >= 1 ? 0.15 : 0;
+  return share * Math.min(1, daysDone / t);
+}
 
 function D_weightLoss({ W0, Wg, Wt, Tweeks: TweeksIn, hIn, bmiBase, WtPhase }) {
   const L = W0 - Wg;
@@ -521,6 +536,7 @@ module.exports = {
   longWorkoutActiveForWeek,
   longWorkoutShare,
   longWorkoutBoost,
+  weekTimeBoost,
   FIRST_WEEK_GRACE_FROM_WEEK,
   firstWeekGrace,
   newYearLiveGoals,

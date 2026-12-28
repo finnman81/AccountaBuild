@@ -116,6 +116,14 @@ export function goalsChanged(a: NewYearAnswers, b: NewYearAnswers): boolean {
   return PARTS.some(([on, nums]) => a[on] !== b[on] || (b[on] === true && nums.some((k) => a[k] !== b[k])));
 }
 
+/** "4 hours", "1 hour", "3 hr 45 min". */
+export function hoursLabel(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = Math.round(minutes % 60);
+  if (!m) return `${h} ${h === 1 ? 'hour' : 'hours'}`;
+  return h ? `${h} hr ${m} min` : `${m} min`;
+}
+
 export function clockParts(hhmm: string): { time: string; half: 'AM' | 'PM' } {
   const [h = 18, m = 0] = hhmm.split(':').map(Number);
   return { time: `${h % 12 || 12}:${String(m).padStart(2, '0')}`, half: h < 12 ? 'AM' : 'PM' };

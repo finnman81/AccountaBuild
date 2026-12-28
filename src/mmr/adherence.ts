@@ -60,6 +60,18 @@ export function longWorkoutBoost(longestByDay: number[], target: number): number
 }
 
 /**
+ * The same bonus for the week's total time. Par is an hour per goal day: at
+ * par 15%, a quarter over 30%, on the days they did. The scorer takes the
+ * higher of this and longWorkoutBoost. Mirrors functions/mmr-core.js.
+ */
+export function weekTimeBoost(minutes: number, daysDone: number, target: number): number {
+  const t = Math.max(1, Number(target) || 1);
+  const par = minutes / (t * 60);
+  const share = par >= 1.25 ? 0.3 : par >= 1 ? 0.15 : 0;
+  return share * Math.min(1, daysDone / t);
+}
+
+/**
  * Tier taper: from W40 the higher your rank, the less of the week's score
  * converts to FP. Mirrors TIER_TAPER_FROM_WEEK / TIER_GAIN_FACTOR in
  * functions/mmr-core.js. Penalties and bonuses are not tapered.
