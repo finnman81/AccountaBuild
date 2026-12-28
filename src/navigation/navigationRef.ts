@@ -59,6 +59,13 @@ export function navigateToYearRecap(year: number) {
   });
 }
 
+/** Open the January 4 flow. Root-level modal. */
+export function navigateToNewYear(params: RootStackParamList['NewYear']) {
+  runOrQueue(() => {
+    navigationRef.navigate('NewYear', params);
+  });
+}
+
 /** Open the weight goal flow (the "goal ran out of time" push tap). Root-level modal. */
 export function navigateToGoals() {
   runOrQueue(() => {

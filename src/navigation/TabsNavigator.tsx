@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useContext, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import { TouchableOpacity, View } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -56,6 +56,8 @@ import HomeTodayScreen from '../screens/HomeTodayScreen';
 import { appHeader } from '../components/ui/AppHeader';
 import ActivityScreen from '../screens/ActivityScreen';
 import { useActiveGroup } from '../store/ActiveGroupContext';
+import { AuthContext } from '../store/AuthContext';
+import { useNewYearHold } from '../hooks/useNewYear';
 
 const Tab = createBottomTabNavigator<TabsParamList>();
 const HomeStack = createNativeStackNavigator<HomeStackParamList>();
@@ -135,6 +137,9 @@ function LogPlaceholder() {
 
 export default function TabsNavigator() {
   const theme = useTheme();
+  const { user } = useContext(AuthContext);
+  // On Jan 4 the welcome back comes first; the news and the weekly report wait for it.
+  const newYear = useNewYearHold(user?.uid);
   const rootNav = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   const tabBarStyle = useMemo(
@@ -247,9 +252,9 @@ export default function TabsNavigator() {
       <StreakCelebration />
       <MmrLiveSettler />
       <StreakMirror />
-      <WhatsNewModal />
+      {newYear ? null : <WhatsNewModal />}
       <BadgeCelebrationWatcher />
-      <WeekReviewLauncher />
+      {newYear ? null : <WeekReviewLauncher />}
       <PushRegistrar />
     </>
   );

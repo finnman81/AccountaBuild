@@ -32,6 +32,8 @@ export const colors = {
   onWash: 'rgba(255,255,255,0.9)', // quiet text over the rank color, where gray would sink
   faint: '#3A4152', // faint/disabled text + inactive marks
 
+  markOff: '#343B4B', // an unlit mark in a grid, dial or bar
+
   // Accent: bone. Buttons and "you". Color is kept for meaning
   // (green done, gold rank, red at risk), so the accent has no hue.
   primary: '#F2EDE4',

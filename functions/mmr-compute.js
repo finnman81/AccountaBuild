@@ -292,8 +292,10 @@ async function computeUserWeek(db, { uid, weekId, seasonId: seasonIdIn, apply = 
   const snapGoals = weeklyPre.exists ? weeklyPre.data()?.goalsSnapshot : null;
   // First week: goals are still being set up (and the week can't cost FP), so
   // edits count right away. Live goals win and the snapshot follows them.
-  const firstWeekLiveGoals = core.firstWeekGrace(weekId, typeof userPre?.firstWeekId === 'string' ? userPre.firstWeekId : null);
-  if (!firstWeekLiveGoals && snapGoals && typeof snapGoals === 'object' && Object.keys(snapGoals).length > 0) {
+  // Same for goals picked in the January 4 flow (core.newYearLiveGoals).
+  const newYearGoals = core.newYearLiveGoals(weekId, isCurrentWeek, userPre, weeklyPre.exists ? weeklyPre.data() : null);
+  const liveGoals = newYearGoals || core.firstWeekGrace(weekId, typeof userPre?.firstWeekId === 'string' ? userPre.firstWeekId : null);
+  if (!liveGoals && snapGoals && typeof snapGoals === 'object' && Object.keys(snapGoals).length > 0) {
     // Snapshot wins for ids it knows; goals ADDED mid-week join immediately
     // (mirror of the client rule — see mmrUpdate.ts).
     const merged = { ...snapGoals };
@@ -776,9 +778,10 @@ async function computeUserWeek(db, { uid, weekId, seasonId: seasonIdIn, apply = 
         dataSource: 'self_reported',
         ...(hibShield ? { hibernationShield: true } : {}),
         ...(holidayWeek ? { holidayWeek: true } : {}),
+        ...(newYearGoals ? { newYearGoals: true } : {}),
         ...(Object.keys(goals).length === 0
           ? {}
-          : firstWeekLiveGoals
+          : liveGoals
             ? { goalsSnapshot: goals }
             : weeklyData?.goalsSnapshot && Object.keys(weeklyData?.goalsSnapshot).length >= Object.keys(goals).length
               ? {}

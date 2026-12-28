@@ -30,6 +30,8 @@ export type RootStackParamList = {
   MemberProfile: { groupId: string; uid: string };
   WeekReview: { weekId?: string } | undefined;
   YearRecap: { year: number };
+  /** The January 4 flow. `preview` saves and sends nothing. */
+  NewYear: { version: import('../viewmodels/newYear').NewYearVersion; preview?: boolean };
   RankUp: { tier: import('../mmr/types').Tier; division: number | null; kind: 'promotion' | 'demotion'; mmr?: number };
 };
 

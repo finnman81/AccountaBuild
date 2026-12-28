@@ -29,7 +29,6 @@ import TeamTodayRail from '../components/today/TeamTodayRail';
 import LeaderboardPreviewCard from '../components/today/LeaderboardPreviewCard';
 import WeeklyRecapBanner from '../components/today/WeeklyRecapBanner';
 import SetupChecklistCard from '../components/today/SetupChecklistCard';
-import JanuaryGoalCard from '../components/today/JanuaryGoalCard';
 import NotificationPromptCard from '../components/today/NotificationPromptCard';
 import { ChallengeStartCard, InviteFirstCard } from '../components/today/GrowthCards';
 import InviterPrompt from '../components/today/InviterPrompt';
@@ -599,7 +598,6 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
         onOpen={onOpenChallenge ?? (() => {})}
         onAskChat={onChat ?? (() => {})}
       />
-      <JanuaryGoalCard uid={myUid} goals={myGoals} today={today} weekId={weekId} />
       <NotificationPromptCard />
       <SetupChecklistCard />
       {/* Growth: a real group with no challenge gives its admin a "start one"

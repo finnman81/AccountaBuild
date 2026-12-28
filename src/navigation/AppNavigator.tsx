@@ -24,6 +24,7 @@ import MemberDetailScreen from '../screens/MemberDetailScreen';
 import MemberProfileScreen from '../screens/MemberProfileScreen';
 import WeekReviewScreen from '../screens/WeekReviewScreen';
 import YearRecapScreen from '../screens/YearRecapScreen';
+import NewYearScreen from '../screens/NewYearScreen';
 import RankUpScreen from '../screens/RankUpScreen';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
@@ -209,6 +210,11 @@ export default function AppNavigator() {
               name="YearRecap"
               component={YearRecapScreen}
               options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }}
+            />
+            <Stack.Screen
+              name="NewYear"
+              component={NewYearScreen}
+              options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
             />
           </>
         )}

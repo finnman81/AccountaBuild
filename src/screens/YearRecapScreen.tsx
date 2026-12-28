@@ -1,6 +1,6 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { G, Path } from 'react-native-svg';
 import { Icon } from 'react-native-paper';
 import * as Haptics from 'expo-haptics';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -11,6 +11,7 @@ import LoadingState from '../components/state/LoadingState';
 import PrimaryButton from '../components/ui/PrimaryButton';
 import RankEmblem from '../components/ui/RankEmblem';
 import Text from '../components/ui/Text';
+import { yearMarks } from '../components/ui/yearMarks';
 import { APP_STORE_URL, inviteUrl } from '../constants/links';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { DEFAULT_TZ, isoWeekRangeInTz } from '../mmr/time';
@@ -49,22 +50,17 @@ function Rise({ i, children, style }: { i: number; children: React.ReactNode; st
   );
 }
 
-/** One mark per day, one row per month, drawn as two paths so 365 marks stay cheap. */
+/** One mark per day, one row per month, two paths a row so 365 marks stay cheap. */
 function YearGrid({ grid, year, width }: { grid: boolean[]; year: number; width: number }) {
-  const cell = width / 31;
-  const w = cell * 0.62;
-  const h = cell * 1.5;
-  const rowH = h + cell * 0.5;
-  const spots = grid.map((_, i) => {
-    const d = new Date(Date.UTC(year, 0, 1 + i));
-    return { x: (d.getUTCDate() - 1) * cell, y: d.getUTCMonth() * rowH };
-  });
-  const draw = (on: boolean) =>
-    grid.map((g, i) => (g === on ? `M${spots[i]!.x.toFixed(1)} ${spots[i]!.y.toFixed(1)}h${w.toFixed(1)}v${h.toFixed(1)}h${(-w).toFixed(1)}z` : '')).join('');
+  const m = yearMarks(year, width);
   return (
-    <Svg width={width} height={12 * rowH}>
-      <Path d={draw(false)} fill={OFF} />
-      <Path d={draw(true)} fill={colors.primary} />
+    <Svg width={width} height={m.height}>
+      {MONTHS.map((name, i) => (
+        <G key={name} y={i * m.rowH}>
+          <Path d={m.row(i, (d) => !grid[d])} fill={OFF} />
+          <Path d={m.row(i, (d) => !!grid[d])} fill={colors.primary} />
+        </G>
+      ))}
     </Svg>
   );
 }

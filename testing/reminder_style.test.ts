@@ -5,9 +5,9 @@ import { reminderBody, REMINDER_MESSAGES } from '../src/services/reminderStyle';
 
 describe('reminderBody', () => {
   it('friendly opens with a greeting that fits the hour', () => {
-    expect(reminderBody('friendly', 9, 0)).toBe('Good morning ☀️ Remember to log today, you got this!');
-    expect(reminderBody('friendly', 12, 0)).toMatch(/^Afternoon check-in/);
-    expect(reminderBody('friendly', 21, 0)).toMatch(/^Evening/);
+    expect(reminderBody('friendly', 9, 0)).toBe('Good morning! Log today and keep your streak going!');
+    expect(reminderBody('friendly', 12, 0)).toMatch(/^Good afternoon!/);
+    expect(reminderBody('friendly', 21, 0)).toMatch(/^Good evening!/);
   });
   it('friendly steps to a new line each day and wraps', () => {
     const a = reminderBody('friendly', 9, 0);

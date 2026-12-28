@@ -153,6 +153,20 @@ function firstWeekGrace(weekId, firstWeekId) {
   return firstWeekId == null || weekId <= firstWeekId;
 }
 
+// Goals picked in the January 4 flow count for that same week, although the
+// week already took its snapshot at midnight. Taken ONCE: the run that takes
+// them stamps the week (`newYearGoals`), so a target lowered later in the week
+// waits for next Monday like any other.
+const NEW_YEAR_GOALS_WEEK = '2027-W01';
+function newYearLiveGoals(weekId, isCurrentWeek, user, weekly) {
+  return (
+    isCurrentWeek === true &&
+    weekId === NEW_YEAR_GOALS_WEEK &&
+    user?.newYearGoalsWeek === NEW_YEAR_GOALS_WEEK &&
+    weekly?.newYearGoals !== true
+  );
+}
+
 const WORKOUT_DAYS_FROM_WEEK = '2026-W37';
 function workoutDaysActiveForWeek(weekId) {
   return typeof weekId === 'string' && weekId >= WORKOUT_DAYS_FROM_WEEK;
@@ -509,6 +523,7 @@ module.exports = {
   longWorkoutBoost,
   FIRST_WEEK_GRACE_FROM_WEEK,
   firstWeekGrace,
+  newYearLiveGoals,
   TIER_TAPER_FROM_WEEK,
   TIER_GAIN_FACTOR,
   tierGainFactor,

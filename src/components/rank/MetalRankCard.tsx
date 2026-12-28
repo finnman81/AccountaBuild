@@ -78,7 +78,7 @@ export function MetalFace({ tier, division, width, label, left, right, children 
 }
 
 /** A band of light across the metal. `at` runs -1 (off the left) to 1 (off the right). */
-function Sheen({ at, width }: { at: SharedValue<number>; width: number }) {
+export function Sheen({ at, width }: { at: SharedValue<number>; width: number }) {
   const id = `sheen${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const height = Math.round(width * 1.25);
   const band = width * 0.9;

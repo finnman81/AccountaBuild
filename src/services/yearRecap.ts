@@ -3,7 +3,7 @@ import { collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query } f
 import { db } from '../firebase/firebase';
 import { DEFAULT_TZ, yyyyMmDdInTz } from '../mmr/time';
 import { buildYearRecap, type YearRecap } from '../viewmodels/yearRecap';
-import { fetchMyLogsInRange } from './logs';
+import { fetchMyLogsInRange, type GroupLog } from './logs';
 import type { MmrWeeklySummary } from './mmrWeekly';
 
 /** "Your 2026". Opened and closed from config/app.yearRecap: no OTA needed. */
@@ -32,7 +32,7 @@ export type MyYearRecap = YearRecap & { bestStreak: number };
  * Reads every group's copy of my logs for the year. Throws if any read fails:
  * a recap that quietly missed a group would show someone a smaller year.
  */
-export async function loadMyYearRecap(uid: string, groupIds: string[], year: number): Promise<MyYearRecap | null> {
+export async function loadMyYear(uid: string, groupIds: string[], year: number): Promise<{ recap: MyYearRecap | null; logs: GroupLog[] }> {
   const today = yyyyMmDdInTz(new Date(), DEFAULT_TZ);
   const lastDay = `${year}-12-31`;
   const through = today < lastDay ? today : lastDay;
@@ -42,8 +42,13 @@ export async function loadMyYearRecap(uid: string, groupIds: string[], year: num
     getDoc(doc(db, 'publicUsers', uid)),
   ]);
   const weeks = weekly.docs.map((d) => ({ ...(d.data() as object), weekId: String((d.data() as any)?.weekId ?? d.id) }) as MmrWeeklySummary);
-  const recap = buildYearRecap({ year, through, logs: logs.flat(), weeks });
-  if (!recap) return null;
+  const mine = [...new Map(logs.flat().map((l) => [l.id, l])).values()]; // one copy per log, not one per group
+  const recap = buildYearRecap({ year, through, logs: mine, weeks });
+  if (!recap) return { recap: null, logs: mine };
   const p = pub.data() as any;
-  return { ...recap, bestStreak: Math.max(Number(p?.bestStreakDaysPublic) || 0, Number(p?.streakDaysPublic) || 0) };
+  return { recap: { ...recap, bestStreak: Math.max(Number(p?.bestStreakDaysPublic) || 0, Number(p?.streakDaysPublic) || 0) }, logs: mine };
+}
+
+export async function loadMyYearRecap(uid: string, groupIds: string[], year: number): Promise<MyYearRecap | null> {
+  return (await loadMyYear(uid, groupIds, year)).recap;
 }

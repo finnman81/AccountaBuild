@@ -25,24 +25,24 @@ const DEFAULT_TZ = core.DEFAULT_TZ;
 const WINDOW_MIN = 6; // cron is every 5 min; a slot fires once in the run after its time
 
 const FRIENDLY_GREETING = {
-  morning: 'Good morning ☀️',
-  afternoon: 'Afternoon check-in 👋',
-  evening: 'Evening 🌙',
+  morning: 'Good morning!',
+  afternoon: 'Good afternoon!',
+  evening: 'Good evening!',
 };
 
 const FRIENDLY_LINES = {
   morning: [
-    'Remember to log today, you got this!',
+    'Log today and keep your streak going!',
     "New day, fresh start. One log and you're on the board 💪",
     'Breakfast, a walk, a lift. Whatever today holds, log it!',
   ],
   afternoon: [
-    "Ten seconds to log and today's in the books 💪",
+    'Log today and keep your streak going!',
     'Halfway through the day. Got something to log yet?',
     'A walk counts. A stretch counts. Log it when you can 🙌',
   ],
   evening: [
-    'Still time to log today. Keep that streak alive 🔥',
+    'Log today and keep your streak going!',
     'Before you wind down, log today. Future you says thanks ✨',
     'Small wins stack up. Log what you did today 🙌',
   ],

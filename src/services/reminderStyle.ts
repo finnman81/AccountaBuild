@@ -20,7 +20,7 @@ import { db } from '../firebase/firebase';
 export type ReminderStyle = 'friendly' | 'savage';
 
 export const REMINDER_STYLES: Array<{ value: ReminderStyle; label: string; sample: string }> = [
-  { value: 'friendly', label: 'Friendly', sample: 'Good morning ☀️ Log today and keep your streak going!' },
+  { value: 'friendly', label: 'Friendly', sample: 'Good morning! Log today and keep your streak going!' },
   { value: 'savage', label: 'Savage', sample: "Excuses don't count. Logs do." },
 ];
 
@@ -40,24 +40,24 @@ export function periodFor(hour: number): DayPeriod {
 }
 
 const FRIENDLY_GREETING: Record<DayPeriod, string> = {
-  morning: 'Good morning ☀️',
-  afternoon: 'Afternoon check-in 👋',
-  evening: 'Evening 🌙',
+  morning: 'Good morning!',
+  afternoon: 'Good afternoon!',
+  evening: 'Good evening!',
 };
 
 export const FRIENDLY_LINES: Record<DayPeriod, string[]> = {
   morning: [
-    'Remember to log today, you got this!',
+    'Log today and keep your streak going!',
     "New day, fresh start. One log and you're on the board 💪",
     'Breakfast, a walk, a lift. Whatever today holds, log it!',
   ],
   afternoon: [
-    "Ten seconds to log and today's in the books 💪",
+    'Log today and keep your streak going!',
     'Halfway through the day. Got something to log yet?',
     'A walk counts. A stretch counts. Log it when you can 🙌',
   ],
   evening: [
-    'Still time to log today. Keep that streak alive 🔥',
+    'Log today and keep your streak going!',
     'Before you wind down, log today. Future you says thanks ✨',
     'Small wins stack up. Log what you did today 🙌',
   ],

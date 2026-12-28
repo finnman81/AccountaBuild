@@ -36,7 +36,9 @@
       },
       "blockedPermissions": [
         "android.permission.READ_CONTACTS",
-        "android.permission.WRITE_CONTACTS"
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ],
       "permissions": [
         "android.permission.ACTIVITY_RECOGNITION",
@@ -70,6 +72,7 @@
     "plugins": [
       "expo-font",
       ["expo-contacts", { "contactsPermission": "AccountaBuild opens your contacts so you can pick a friend to invite. It only sees the person you choose." }],
+      ["expo-audio", { "microphonePermission": "AccountaBuild plays sounds only. It never uses your microphone.", "recordAudioAndroid": false }],
       "react-native-health-connect",
       "./plugins/withHealthConnectDelegate",
       [

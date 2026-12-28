@@ -7,6 +7,7 @@ import Constants from 'expo-constants';
 
 import { AuthContext } from '../store/AuthContext';
 import { getNotifLevelSettings } from '../services/appSettings';
+import { isPreviewAccount } from '../services/newYear';
 import { deleteMyAccount } from '../services/accountDeletion';
 import { SUPPORT_EMAIL } from './LegalScreen';
 import { APP_STORE_REVIEW_URL } from '../constants/links';
@@ -31,6 +32,10 @@ export default function SettingsScreen() {
   const [deleting, setDeleting] = useState(false);
   const nav = useNavigation<any>();
   const [levelLabel, setLevelLabel] = useState('');
+  const [preview, setPreview] = useState(false);
+  useEffect(() => {
+    if (user?.uid) void isPreviewAccount(user.uid).then(setPreview);
+  }, [user?.uid]);
 
   // Re-read on focus: the level changes on the screen this row opens.
   useEffect(() => {
@@ -105,6 +110,16 @@ export default function SettingsScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {/* Only accounts in config/app.previewUids. Saves and sends nothing. */}
+        {preview ? (
+          <>
+            <AppText variant="eyebrow" color="muted" style={styles.sectionLabel}>Preview</AppText>
+            <View style={styles.group}>
+              <NavRow title="January 4 flow" value="Saves nothing" onPress={() => nav.navigate('NewYear', { version: 'full', preview: true })} />
+              <NavRow title="Short version" value="Joined after Dec 14" onPress={() => nav.navigate('NewYear', { version: 'short', preview: true })} divider={false} />
+            </View>
+          </>
+        ) : null}
         <AppText variant="eyebrow" color="muted" style={styles.sectionLabel}>Notifications</AppText>
         <View style={styles.group}>
           <NavRow title="Notifications" value={levelLabel} onPress={() => nav.navigate('Notifications')} divider={false} />
