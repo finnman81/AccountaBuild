@@ -1,12 +1,12 @@
 import { collection, doc, documentId, getDocs, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 
 import { db } from '../firebase/firebase';
-import { missedWeekPenalty, partialWeekPenalty, streakMultiplier } from '../mmr/constants';
+import { K, missedWeekPenalty, partialWeekPenalty, streakMultiplier } from '../mmr/constants';
 import { D_calDays, D_minutes, D_workouts, D_weightGain, D_weightLoss, weightV2ActiveForWeek, weightV3ActiveForWeek } from '../mmr/difficulty';
 import { applyRankWithDemotionRules, bandForMMR } from '../mmr/ranks';
 import { lowerTierProgressBonus } from '../mmr/progression';
 import { breadthFactor, combineWeekScore, coreCategoryCount, goalScore } from '../mmr/scoring';
-import { calorieBandActiveForWeek, calorieDaysHitFromTotals, firstWeekGrace, tierGainFactor, workoutDaysActiveForWeek } from '../mmr/adherence';
+import { calorieBandActiveForWeek, calorieDaysHitFromTotals, firstWeekGrace, longWorkoutActiveForWeek, longWorkoutBoost, tierGainFactor, workoutDaysActiveForWeek } from '../mmr/adherence';
 import { DEFAULT_TZ, isoWeekIdInTz, isoWeekRangeInTz, yyyyMmDdInTz } from '../mmr/time';
 import type { Tier } from '../mmr/types';
 import { HOLIDAY_WEEKS } from '../mmr/shields';
@@ -150,7 +150,8 @@ type ProjectionParams = {
   streakWeeks: number;
   tierShieldWeeksRemaining: number;
   goals: Record<string, GoalDoc>;
-  workouts: Array<{ date: string; durationMinutes: number }>;
+  /** `longestMinutes`: the day's longest single workout, when an entry sums several. */
+  workouts: Array<{ date: string; durationMinutes: number; longestMinutes?: number }>;
   weights: Array<{ date: string; weight: number; tsMs: number | null }>;
   /** Manual "hit my calories" toggle days (always full credit). */
   calorieDaysMet: Set<string>;
@@ -193,11 +194,13 @@ export function computeProjection(
   let workoutSessions = 0;
   let minutesDone = 0;
   const workoutDates = new Set<string>();
+  const longestByDate: Record<string, number> = {};
   for (const w of params.workouts) {
     if (!w.date || w.date < start || w.date > end) continue;
     workoutSessions += 1;
     workoutDates.add(w.date);
     minutesDone += w.durationMinutes;
+    longestByDate[w.date] = Math.max(longestByDate[w.date] ?? 0, w.longestMinutes ?? w.durationMinutes);
   }
   // From W37 the goal is DAYS TRAINED, not sessions (see adherence.ts). Closed
   // weeks keep sessions so nothing already scored can shift under them.
@@ -220,13 +223,16 @@ export function computeProjection(
   const weightV3 = weightV3ActiveForWeek(params.weekId);
 
   const active: Array<{ id: string; type: string; D: number; A: number; O: number; score: number }> = [];
+  let longBoost = 0;
 
   if ((params.goals.workouts?.status ?? 'active') === 'active' && Number.isFinite(params.goals.workouts?.targetWorkoutsPerWeek)) {
     const t = Number(params.goals.workouts.targetWorkoutsPerWeek);
     const A = paceA(workoutsDone, t);
     const D = D_workouts(t);
     const O = A;
-    active.push({ id: 'workouts', type: 'workouts', D, A, O, score: goalScore(D, A, O) });
+    // Over elapsedFrac like paceA: the now frame scales the week back down.
+    if (longWorkoutActiveForWeek(params.weekId)) longBoost = longWorkoutBoost(Object.values(longestByDate), t) / elapsedFrac;
+    active.push({ id: 'workouts', type: 'workouts', D, A, O, score: goalScore(D, A, O) + K * D * longBoost });
   }
 
   if ((params.goals.minutes?.status ?? 'active') === 'active' && Number.isFinite(params.goals.minutes?.targetMinutesPerWeek)) {
@@ -407,11 +413,12 @@ export function computeProjection(
     const marginal = (mutated: ProjectionParams) =>
       Math.max(0, Math.round(computeProjection(mutated, { skipWhatIf: true, frame: 'weekEnd' }).mmrProjected - baseEnd));
     const weekWorkouts = params.workouts.filter((w) => w.date >= start && w.date <= end);
+    // longestMinutes 0: promise what ANY workout pays, not a long one's bonus.
     const typicalMins = weekWorkouts.length
       ? Math.round(weekWorkouts.reduce((a, w) => a + w.durationMinutes, 0) / weekWorkouts.length)
       : 45;
     whatIf = {
-      workout: marginal({ ...params, workouts: [...params.workouts, { date: today, durationMinutes: typicalMins }] }),
+      workout: marginal({ ...params, workouts: [...params.workouts, { date: today, durationMinutes: typicalMins, longestMinutes: 0 }] }),
       // "Hit calories today" = a fully-logged day AT budget (full band credit).
       // Overwriting today's total also prices the half→full upgrade of an
       // under-logged day, not just empty→logged.
@@ -505,19 +512,23 @@ export function subscribeMyMmrProjection(uid: string, onChange: (p: MmrProjectio
     
     // Merge user workouts with group workouts (dedupe by date, prefer group logs)
     const workoutMap = new Map<string, number>();
+    const longestMap = new Map<string, number>();
     for (const w of workouts) {
       if (w.date >= start && w.date <= end) {
         workoutMap.set(w.date, (workoutMap.get(w.date) ?? 0) + w.durationMinutes);
+        longestMap.set(w.date, Math.max(longestMap.get(w.date) ?? 0, w.durationMinutes));
       }
     }
     for (const w of groupWorkouts) {
       if (w.date >= start && w.date <= end) {
         workoutMap.set(w.date, (workoutMap.get(w.date) ?? 0) + w.durationMinutes);
+        longestMap.set(w.date, Math.max(longestMap.get(w.date) ?? 0, w.durationMinutes));
       }
     }
     const mergedWorkouts = Array.from(workoutMap.entries()).map(([date, durationMinutes]) => ({
       date,
       durationMinutes,
+      longestMinutes: longestMap.get(date) ?? 0,
     }));
     
     // Manual-toggle days pass as the full-credit set; log totals go through

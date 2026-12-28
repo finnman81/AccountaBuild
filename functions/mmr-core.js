@@ -158,6 +158,34 @@ function workoutDaysActiveForWeek(weekId) {
   return typeof weekId === 'string' && weekId >= WORKOUT_DAYS_FROM_WEEK;
 }
 
+/**
+ * LONG WORKOUTS (from 2027-W01, the first week of Q1 2027). The workouts goal
+ * counts days, so a 15 minute walk and a 90 minute lift paid the same. A day's
+ * LONGEST single workout now adds to what that day pays: 45+ min 15%, 75+ min
+ * 30%. Only ever adds: short days pay what they always did, and nothing here
+ * touches adherence, so completed weeks, streaks and penalties are unchanged.
+ *
+ * Longest, not the day's total: a third of trained days hold several workouts,
+ * and three dog walks are not a long workout. It also can't be inflated by a
+ * duplicate from a second source. At most `target` days count, as with the
+ * goal itself. Mirrored in src/mmr/adherence.ts.
+ */
+const LONG_WORKOUT_FROM_WEEK = '2027-W01';
+function longWorkoutActiveForWeek(weekId) {
+  return typeof weekId === 'string' && weekId >= LONG_WORKOUT_FROM_WEEK;
+}
+function longWorkoutShare(minutes) {
+  if (minutes >= 75) return 0.3;
+  if (minutes >= 45) return 0.15;
+  return 0;
+}
+/** Extra share of the full workouts goal, 0..0.3. One entry per trained day. */
+function longWorkoutBoost(longestByDay, target) {
+  const t = Math.max(1, Number(target) || 1);
+  const best = longestByDay.map(longWorkoutShare).sort((a, b) => b - a).slice(0, Math.round(t));
+  return best.reduce((a, b) => a + b, 0) / t;
+}
+
 function D_weightLoss({ W0, Wg, Wt, Tweeks: TweeksIn, hIn, bmiBase, WtPhase }) {
   const L = W0 - Wg;
   const Tweeks = Math.max(4, TweeksIn);
@@ -475,6 +503,10 @@ module.exports = {
   WEIGHT_CHECKPOINTS,
   WEIGHT_CHECKPOINTS_FROM_WEEK,
   WORKOUT_DAYS_FROM_WEEK,
+  LONG_WORKOUT_FROM_WEEK,
+  longWorkoutActiveForWeek,
+  longWorkoutShare,
+  longWorkoutBoost,
   FIRST_WEEK_GRACE_FROM_WEEK,
   firstWeekGrace,
   TIER_TAPER_FROM_WEEK,

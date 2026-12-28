@@ -39,6 +39,27 @@ export function workoutDaysActiveForWeek(weekId: string | null | undefined): boo
 }
 
 /**
+ * Long workouts pay a little more, from the first week of Q1 2027: a day's
+ * LONGEST single workout adds 15% (45+ min) or 30% (75+ min) to what that day
+ * pays. Adds only; adherence is untouched. Mirrors LONG_WORKOUT_FROM_WEEK in
+ * functions/mmr-core.js, which holds the reasoning.
+ */
+export const LONG_WORKOUT_FROM_WEEK = '2027-W01';
+export function longWorkoutActiveForWeek(weekId: string | null | undefined): boolean {
+  return typeof weekId === 'string' && weekId >= LONG_WORKOUT_FROM_WEEK;
+}
+export function longWorkoutShare(minutes: number): number {
+  if (minutes >= 75) return 0.3;
+  if (minutes >= 45) return 0.15;
+  return 0;
+}
+export function longWorkoutBoost(longestByDay: number[], target: number): number {
+  const t = Math.max(1, Number(target) || 1);
+  const best = longestByDay.map(longWorkoutShare).sort((a, b) => b - a).slice(0, Math.round(t));
+  return best.reduce((a, b) => a + b, 0) / t;
+}
+
+/**
  * Tier taper: from W40 the higher your rank, the less of the week's score
  * converts to FP. Mirrors TIER_TAPER_FROM_WEEK / TIER_GAIN_FACTOR in
  * functions/mmr-core.js. Penalties and bonuses are not tapered.

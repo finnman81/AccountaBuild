@@ -90,6 +90,7 @@ async function getWeekTotals(db, uid, groupIds, weekStart, weekEnd) {
   // Distinct dates with at least one workout — what the goal counts from
   // WORKOUT_DAYS_FROM_WEEK on (see mmr-core).
   const workoutDates = new Set();
+  const longestByDate = {}; // the day's longest single workout, in minutes
   const calorieTotalsByDate = {};
   // One log, counted once: a health-synced log keeps its id in every group it
   // lands in (switching groups re-imports the recent window), and summing per
@@ -118,7 +119,10 @@ async function getWeekTotals(db, uid, groupIds, weekStart, weekEnd) {
           workoutsDone += 1;
           workoutDates.add(date);
           const mins = Number(data?.payload?.durationMinutes);
-          if (Number.isFinite(mins) && mins > 0) minutesDone += mins;
+          if (Number.isFinite(mins) && mins > 0) {
+            minutesDone += mins;
+            longestByDate[date] = Math.max(longestByDate[date] ?? 0, mins);
+          }
         }
         if (type === 'calories') {
           const cals = Number(data?.payload?.calories);
@@ -127,7 +131,7 @@ async function getWeekTotals(db, uid, groupIds, weekStart, weekEnd) {
       });
     }),
   );
-  return { workoutsDone, workoutDaysDone: workoutDates.size, minutesDone, calorieTotalsByDate };
+  return { workoutsDone, workoutDaysDone: workoutDates.size, minutesDone, calorieTotalsByDate, longestByDate };
 }
 
 function pickWeeklyWeights(weights, start, end) {
@@ -307,7 +311,7 @@ async function computeUserWeek(db, { uid, weekId, seasonId: seasonIdIn, apply = 
 
   const groupIds = await getGroupIds(db, uid);
   const weights = await getWeights(db, uid);
-  const { workoutsDone, workoutDaysDone, minutesDone, calorieTotalsByDate } = await getWeekTotals(db, uid, groupIds, start, end);
+  const { workoutsDone, workoutDaysDone, minutesDone, calorieTotalsByDate, longestByDate } = await getWeekTotals(db, uid, groupIds, start, end);
   // From W37 the workouts goal is scored on DAYS TRAINED. Closed weeks keep
   // sessions, so nothing already banked can move.
   const workoutsCounted = core.workoutDaysActiveForWeek(weekId) ? workoutDaysDone : workoutsDone;
@@ -329,11 +333,13 @@ async function computeUserWeek(db, { uid, weekId, seasonId: seasonIdIn, apply = 
 
   // ---- Score goals (identical to the client) ----
   const active = [];
+  let longBoost = 0; // long-workout share of the workouts goal (see mmr-core)
   if ((goals.workouts?.status ?? 'active') === 'active' && Number.isFinite(goals.workouts?.targetWorkoutsPerWeek)) {
     const t = Number(goals.workouts.targetWorkoutsPerWeek);
     const A = core.clamp(0, 1, workoutsCounted / (t || 1));
     const D = core.D_workouts(t);
-    active.push({ id: 'workouts', type: 'workouts', D, A, O: A, score: core.goalScore(D, A, A) });
+    if (core.longWorkoutActiveForWeek(weekId)) longBoost = core.longWorkoutBoost(Object.values(longestByDate), t);
+    active.push({ id: 'workouts', type: 'workouts', D, A, O: A, score: core.goalScore(D, A, A) + core.K * D * longBoost });
   }
   if ((goals.minutes?.status ?? 'active') === 'active' && Number.isFinite(goals.minutes?.targetMinutesPerWeek)) {
     const t = Number(goals.minutes.targetMinutesPerWeek);
@@ -780,6 +786,7 @@ async function computeUserWeek(db, { uid, weekId, seasonId: seasonIdIn, apply = 
         workoutsDone,
         workoutDaysDone,
         minutesDone: Math.round(minutesDone),
+        longWorkoutBoost: longBoost,
         calorieDaysHit,
         weighInsDone,
         weightStartOfWeek,

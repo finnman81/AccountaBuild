@@ -2,6 +2,8 @@ import React from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import AppText from '../ui/AppText';
+import { longWorkoutActiveForWeek } from '../../mmr/adherence';
+import { DEFAULT_TZ, isoWeekIdInTz } from '../../mmr/time';
 import { colors, radius, spacing } from '../../theme';
 import PressableScale from '../ui/PressableScale';
 import SlideUp from '../ui/SlideUp';
@@ -43,7 +45,15 @@ const RULES: Array<{ title: string; body: string }> = [
   },
 ];
 
+/** Joins the list the week it starts to count (mmr/adherence.ts). */
+const LONG_WORKOUT_RULE = {
+  title: 'Longer workouts earn more',
+  body: 'A workout of 45 minutes adds 15% to that day. 75 minutes adds 30%. Shorter workouts still count in full.',
+};
+
 export default function FpExplainerSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const longOn = longWorkoutActiveForWeek(isoWeekIdInTz(new Date(), DEFAULT_TZ));
+  const rules = longOn ? [...RULES.slice(0, 2), LONG_WORKOUT_RULE, ...RULES.slice(2)] : RULES;
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
@@ -54,11 +64,11 @@ export default function FpExplainerSheet({ visible, onClose }: { visible: boolea
           How Fitness Points work
         </AppText>
         <AppText variant="rowSubtitle" color="secondary" style={{ marginBottom: spacing.lg }}>
-          Five rules. That is the whole system.
+          {longOn ? 'Six' : 'Five'} rules. That is the whole system.
         </AppText>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: spacing.xl }}>
-          {RULES.map((r, i) => (
+          {rules.map((r, i) => (
             <View key={r.title} style={styles.rule}>
               <View style={styles.num}>
                 <AppText variant="rowTitle" style={{ color: colors.primaryOnDark }}>{i + 1}</AppText>
