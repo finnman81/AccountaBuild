@@ -15,6 +15,7 @@ import { clockParts, clockShort, hoursLabel, suggestedDays, type NewYearAnswers 
 import { Big, buzz, Choice, DayMarks, EASE, FIRST_HOUR, HourBars, MARK_OFF, Pop, PushRow, Rise, useCompact } from './parts';
 
 const YES_NO = [[true, 'Yes'], [false, 'Not this year']] as const;
+const YES_NOT_NOW = [[true, 'Yes'], [false, 'Not now']] as const;
 const days = (n: number) => (n === 1 ? 'day' : 'days');
 
 export function Title({ children, sub, onWash }: { children: string; sub?: string; onWash?: boolean }) {
@@ -73,11 +74,11 @@ function RuleBlock({ head, rows, from, i }: { head: string; rows: Array<[string,
 }
 
 /** `days`: their workout goal, or null when they don't track workouts. */
-export function RuleScene({ days: goal }: { days: number | null }) {
+export function RuleScene({ days: goal, sub = 'Shorter workouts still earn full FP.' }: { days: number | null; sub?: string }) {
   const n = goal ?? 4;
   return (
     <>
-      <Title sub="Shorter workouts still earn full FP.">More time earns more</Title>
+      <Title sub={sub}>More time earns more</Title>
       <RuleBlock i={1} from={250} head="In one workout" rows={[['45 min', 15], ['75 min', 30]]} />
       <RuleBlock i={2} from={650} head="Or across your week" rows={[[hoursLabel(n * 60), 15], [hoursLabel(n * 75), 30]]} />
       <Rise i={3} style={styles.fact}>
@@ -91,15 +92,22 @@ export function RuleScene({ days: goal }: { days: number | null }) {
 
 // ── Goals ───────────────────────────────────────────────────────────────────
 
-type GoalProps = { data: NewYearData; a: NewYearAnswers; set: (p: Partial<NewYearAnswers>) => void; scale: number };
+type GoalProps = {
+  data: Pick<NewYearData, 'goals' | 'average' | 'loggedCalories' | 'weightGoal'>;
+  a: NewYearAnswers;
+  set: (p: Partial<NewYearAnswers>) => void;
+  scale: number;
+  /** Setting up for the first time, so there is no last year to talk about. */
+  fresh?: boolean;
+};
 
-export function WorkoutsScene({ data, a, set, scale }: GoalProps) {
+export function WorkoutsScene({ data, a, set, scale, fresh }: GoalProps) {
   const had = data.goals.workouts ? data.goals.days : null;
   const tip = suggestedDays(a.days, data.average);
   return (
     <>
-      <Title>Tracking workouts in 2027?</Title>
-      <Rise i={1}><Choice options={YES_NO} value={a.workouts} onPick={(workouts) => set({ workouts })} /></Rise>
+      <Title>{fresh ? 'Track your workouts?' : 'Tracking workouts in 2027?'}</Title>
+      <Rise i={1}><Choice options={fresh ? YES_NOT_NOW : YES_NO} value={a.workouts} onPick={(workouts) => set({ workouts })} /></Rise>
       {a.workouts ? (
         <Rise i={2} style={{ marginTop: spacing.lg }}>
           <View style={styles.num}>
@@ -154,11 +162,11 @@ function Stepper({ value, onChange, scale }: { value: number; onChange: (n: numb
   );
 }
 
-export function CaloriesScene({ data, a, set, scale }: GoalProps) {
+export function CaloriesScene({ data, a, set, scale, fresh, children }: GoalProps & { children?: React.ReactNode }) {
   return (
     <>
-      <Title>Tracking calories in 2027?</Title>
-      <Rise i={1}><Choice options={YES_NO} value={a.calories} onPick={(calories) => set({ calories })} /></Rise>
+      <Title>{fresh ? 'Track your calories?' : 'Tracking calories in 2027?'}</Title>
+      <Rise i={1}><Choice options={fresh ? YES_NOT_NOW : YES_NO} value={a.calories} onPick={(calories) => set({ calories })} /></Rise>
       {a.calories ? (
         <Rise key="on" i={1} style={{ marginTop: spacing.lg }}>
           <Stepper value={a.kcal} onChange={(kcal) => set({ kcal })} scale={scale} />
@@ -168,11 +176,12 @@ export function CaloriesScene({ data, a, set, scale }: GoalProps) {
             <AppText variant="rowTitle" color="primary">{a.calorieDays}</AppText>
           </View>
           <DayMarks value={a.calorieDays} onChange={(calorieDays) => set({ calorieDays })} height={60 * scale} label="Calorie days a week" />
+          {children}
         </Rise>
       ) : (
         <Rise key="off" i={1}>
           <AppText variant="body" color="secondary" style={styles.note}>
-            {data.goals.calories || data.loggedCalories
+            {fresh ? 'Leaving it off never costs you FP. You can turn it on any day from Goals.' : data.goals.calories || data.loggedCalories
               ? 'You can turn it back on any time from Goals.'
               : "You didn't track calories in 2026. Leaving it off never costs you FP. Turning it on ranks you up faster."}
           </AppText>
@@ -182,12 +191,12 @@ export function CaloriesScene({ data, a, set, scale }: GoalProps) {
   );
 }
 
-export function WeightScene({ data, a, set, scale }: GoalProps) {
+export function WeightScene({ data, a, set, scale, fresh }: GoalProps) {
   const none = !a.workouts && !a.calories && !a.weight;
   return (
     <>
       <Title>Working toward a weight?</Title>
-      <Rise i={1}><Choice options={YES_NO} value={a.weight} onPick={(weight) => set({ weight })} /></Rise>
+      <Rise i={1}><Choice options={fresh ? YES_NOT_NOW : YES_NO} value={a.weight} onPick={(weight) => set({ weight })} /></Rise>
       {a.weight ? (
         <Rise key="on" i={1} style={{ marginTop: spacing.lg }}>
           <View style={styles.num}>
@@ -198,7 +207,7 @@ export function WeightScene({ data, a, set, scale }: GoalProps) {
           <Fact>
             {data.weightGoal
               ? <>Your goal weight and date stay as they are.</>
-              : "You'll pick the goal weight and date once you're locked in."}
+              : fresh ? "You'll pick the goal weight next." : "You'll pick the goal weight and date once you're locked in."}
           </Fact>
         </Rise>
       ) : (

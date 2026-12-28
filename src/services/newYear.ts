@@ -68,6 +68,8 @@ export type NewYearData = {
   notifs: NotifAnswers;
   /** A weight goal that is on, or was paused with time left: "yes" keeps or resumes it. */
   weightGoal: { id: 'weightLoss' | 'weightGain'; startWeight: number; goalWeight: number; targetEndDate: string } | null;
+  /** Setup already had them lock in these same four weeks. */
+  lockedAtSetup: boolean;
   raw: Record<string, any>;
 };
 
@@ -126,6 +128,7 @@ export async function loadNewYear(uid: string, groupIds: string[]): Promise<NewY
     weightGoal: weightGoal
       ? { id: weightGoal.id, startWeight: Number(weightGoal.startWeight), goalWeight: Number(weightGoal.goalWeight), targetEndDate: String(weightGoal.targetEndDate) }
       : null,
+    lockedAtSetup: u.firstLock?.starts === NEW_YEAR.fromYmd,
     raw,
   };
 }
@@ -189,7 +192,7 @@ export async function finishNewYear(p: {
 }
 
 /** The same write-once signature the weekly commitment used: nobody can sign for you, or unsign. */
-async function signJanuary(groupId: string, uid: string): Promise<void> {
+export async function signJanuary(groupId: string, uid: string): Promise<void> {
   const ref = doc(db, 'groups', groupId, 'signatures', `${NEW_YEAR.commitId}_${uid}`);
   // A retry after a half-finished save: the signature may be there already, and it can't be written twice.
   if ((await getDoc(ref)).exists()) return;

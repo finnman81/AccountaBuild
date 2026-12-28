@@ -30,7 +30,7 @@ import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
 import { RootStackParamList } from './types';
 import TabsNavigator from './TabsNavigator';
-import OnboardingNavigator from './OnboardingNavigator';
+import OnboardingScreen from '../screens/OnboardingScreen';
 import { navigationRef, flushPendingNavigation, navigateToJoinGroup } from './navigationRef';
 import { registerSentryNavigation } from '../services/sentry';
 import { appHeader } from '../components/ui/AppHeader';
@@ -165,7 +165,7 @@ export default function AppNavigator() {
             <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ headerShown: false }} />
           </>
         ) : !onboardingCompleted ? (
-          <Stack.Screen name="Onboarding" component={OnboardingNavigator} options={{ headerShown: false }} />
+          <Stack.Screen name="Onboarding" options={{ headerShown: false }}>{() => <OnboardingScreen />}</Stack.Screen>
         ) : (
           <>
             <Stack.Screen name="MainTabs" component={TabsNavigator} options={{ headerShown: false }} />
@@ -216,6 +216,9 @@ export default function AppNavigator() {
               component={NewYearScreen}
               options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
             />
+            <Stack.Screen name="OnboardingPreview" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}>
+              {({ navigation }) => <OnboardingScreen onExit={() => navigation.goBack()} />}
+            </Stack.Screen>
           </>
         )}
       </Stack.Navigator>

@@ -17,11 +17,11 @@ import { Title } from './QuestionScenes';
 
 export type Term = { name: string; value: string; onPress?: () => void };
 
-export function LockScene({ hold, terms, size, sub, tier }: { hold: ReturnType<typeof useLockHold>; terms: Term[]; size: number; sub: string; tier?: Tier | null }) {
+export function LockScene({ hold, terms, size, sub, tier, title = 'Lock in January', label }: { hold: ReturnType<typeof useLockHold>; terms: Term[]; size: number; sub: string; tier?: Tier | null; title?: string; label?: string }) {
   return (
     <>
-      <Title onWash={!!tier && hold.locked} sub={sub}>Lock in January</Title>
-      <Rise i={1} style={{ marginTop: 20 }}><LockDial p={hold.p} shut={hold.shut} lit={hold.lit} size={size} tier={tier} locked={hold.locked} /></Rise>
+      <Title onWash={!!tier && hold.locked} sub={sub}>{title}</Title>
+      <Rise i={1} style={{ marginTop: 20 }}><LockDial p={hold.p} shut={hold.shut} lit={hold.lit} size={size} tier={tier} locked={hold.locked} label={label} /></Rise>
       <Rise i={2} style={styles.terms}>
         {terms.map((t) => (
           <PressableScale key={t.name} style={styles.term} disabled={!t.onPress || hold.locked} onPress={t.onPress} accessibilityRole={t.onPress ? 'button' : undefined}>

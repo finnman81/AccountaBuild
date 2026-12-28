@@ -37,7 +37,7 @@ export default function RegisterScreen({ navigation }: Props) {
       console.log('Register error:', err?.code, err?.message);
       switch (err?.code) {
         case 'auth/operation-not-allowed':
-          setError('Email/Password auth is not enabled in Firebase Console.');
+          setError("New accounts are paused right now. Try again in a little while.");
           break;
         case 'auth/email-already-in-use':
           setError('That email is already in use. Try logging in instead.');
@@ -51,10 +51,10 @@ export default function RegisterScreen({ navigation }: Props) {
         case 'auth/invalid-api-key':
         case 'auth/invalid-app-credential':
         case 'auth/api-key-not-valid.-please-pass-a-valid-api-key.':
-          setError('Firebase config looks invalid. Double-check your .env values (no quotes).');
+          setError("This version of the app can't sign you up. Update it, then try again.");
           break;
         default:
-          setError('Registration failed. Check the terminal logs for the Firebase error code.');
+          setError("That didn't work. Check your connection and try again.");
       }
     } finally {
       setIsSubmitting(false);

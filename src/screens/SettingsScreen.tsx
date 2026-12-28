@@ -116,7 +116,8 @@ export default function SettingsScreen() {
             <AppText variant="eyebrow" color="muted" style={styles.sectionLabel}>Preview</AppText>
             <View style={styles.group}>
               <NavRow title="January 4 flow" value="Saves nothing" onPress={() => nav.navigate('NewYear', { version: 'full', preview: true })} />
-              <NavRow title="Short version" value="Joined after Dec 14" onPress={() => nav.navigate('NewYear', { version: 'short', preview: true })} divider={false} />
+              <NavRow title="Short version" value="Joined after Dec 14" onPress={() => nav.navigate('NewYear', { version: 'short', preview: true })} />
+              <NavRow title="New member setup" value="Saves nothing" onPress={() => nav.navigate('OnboardingPreview')} divider={false} />
             </View>
           </>
         ) : null}

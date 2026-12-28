@@ -12,6 +12,8 @@ export type OnboardingData = {
   startedAt?: any; // Timestamp
   completedAt?: any; // Timestamp
   lastStep?: number;
+  /** The scene's name (viewmodels/onboarding.ts). */
+  lastScene?: string;
 };
 
 /**

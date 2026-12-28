@@ -1,19 +1,18 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon } from 'react-native-paper';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
+import FlowTop, { sectionProgress, Wash } from '../components/newyear/FlowTop';
+import InviteScene from '../components/newyear/InviteScene';
 import { HoldButton, useLockHold } from '../components/newyear/LockDial';
 import { DoneScene, LockScene, type Term } from '../components/newyear/LockScenes';
-import { Big, buzz, Pop, Rise } from '../components/newyear/parts';
+import { buzz, Rise } from '../components/newyear/parts';
 import { CaloriesScene, FrequencyScene, levelOf, RuleScene, Title, VoiceScene, WeightScene, WhenScene, WorkoutsScene } from '../components/newyear/QuestionScenes';
 import PromiseScene from '../components/newyear/PromiseScene';
 import RankFlip from '../components/newyear/RankFlip';
 import WelcomeScene from '../components/newyear/WelcomeScene';
 import MetalRankCard from '../components/rank/MetalRankCard';
-import RankWash from '../components/rank/RankWash';
 import InviteSeats, { useInviteSeats } from '../components/social/InviteSeats';
 import AppText from '../components/ui/AppText';
 import PrimaryButton from '../components/ui/PrimaryButton';
@@ -36,13 +35,6 @@ type Scene = 'welcome' | 'season' | 'rule' | 'workouts' | 'calories' | 'weight' 
 const SECTION: Record<Scene, number> = { welcome: 0, season: 0, rule: 0, workouts: 1, calories: 1, weight: 1, frequency: 2, when: 2, voice: 2, invite: 3, promise: 3, lock: 3, done: 3 };
 const SAVE_TIMEOUT_MS = 12_000;
 
-function Wash({ tier, on }: { tier: Tier; on: boolean }) {
-  const v = useSharedValue(on ? 1 : 0);
-  useEffect(() => { v.value = withTiming(on ? 1 : 0, { duration: 900 }); }, [on, v]);
-  const anim = useAnimatedStyle(() => ({ opacity: v.value }));
-  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, anim]}><RankWash tier={tier} height="62%" /></Animated.View>;
-}
-
 const TIERS = Object.keys(tierColors) as Tier[];
 
 /** Preview only: replay the lock in any rank's color. */
@@ -59,13 +51,6 @@ function RankPicker({ value, onPick, disabled }: { value?: Tier | null; onPick: 
       </View>
     </View>
   );
-}
-
-function Segment({ p }: { p: number }) {
-  const v = useSharedValue(0);
-  useEffect(() => { v.value = withTiming(p, { duration: 450 }); }, [p, v]);
-  const anim = useAnimatedStyle(() => ({ width: `${v.value * 100}%` }));
-  return <View style={styles.seg}><Animated.View style={[styles.segFill, anim]} /></View>;
 }
 
 /**
@@ -105,7 +90,6 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
   const inviteSeen = useRef(false);
   const [notSent, setNotSent] = useState(false); // preview only
   const canInvite = !!code && !!activeGroupId && (preview || inviteSeen.current || invites.filled < INVITE_SEATS);
-  const spots = INVITE_SEATS - invites.filled;
   const invite = () => {
     if (!code || !activeGroupId) return;
     buzz.tap();
@@ -131,7 +115,7 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
   const scenes = useMemo<Scene[]>(() => {
     const ranked = !!data?.finish && !!data?.start;
     const intro: Scene[] = ['welcome', ...(ranked ? (['season'] as const) : []), 'rule'];
-    if (!full) return [...intro, 'promise', 'lock', 'done'];
+    if (!full) return data?.lockedAtSetup ? [...intro, 'done'] : [...intro, 'promise', 'lock', 'done'];
     const std = notifs ? levelOf(notifs) === 'standard' : true;
     const quietAlone = !!notifs && levelOf(notifs) === 'quiet' && !groups.length;
     return [...intro, 'workouts', 'calories', 'weight', 'frequency', ...(std ? (['when'] as const) : []), ...(quietAlone ? [] : (['voice'] as const)), ...(canInvite ? (['invite'] as const) : []), 'promise', 'lock', 'done'];
@@ -144,8 +128,13 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
     if (s === 'lock') setEditing(false);
     setScene(s);
   }, []);
+  const keepLock = () => {
+    setSaving(true);
+    save(true).then(() => go('done')).catch(cantSave).finally(() => setSaving(false));
+  };
   const next = () => {
     buzz.tap();
+    if (scenes[at + 1] === 'done') return keepLock();
     // Editing one answer from the lock screen comes straight back to it.
     if (editing && !(scene === 'frequency' && scenes.includes('when'))) return go('lock');
     go(scenes[at + 1] ?? 'lock');
@@ -295,22 +284,9 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
       case 'voice': body = <VoiceScene {...nq} hasGroup={groups.length > 0} />; break;
       case 'invite':
         body = (
-          <>
-            <Title sub="It's harder to quit when someone would notice.">Who's doing 2027 with you?</Title>
-            <Rise i={1} style={[styles.spots, height < 740 && { marginTop: spacing.xs }]}>
-              <Pop k={spots}><Big size={Math.round((height < 740 ? 112 : 148) * scale)}>{spots}</Big></Pop>
-              <View style={{ flex: 1, marginBottom: 16 * scale }}>
-                <Big size={30} numberOfLines={2} style={{ color: colors.textSecondary }}>{`${spots === 1 ? 'spot' : 'spots'} left in ${group?.name ?? 'your group'}`}</Big>
-              </View>
-            </Rise>
-            <Rise i={2} style={{ marginTop: spacing.lg }}>
-              <InviteSeats uid={uid} groupId={activeGroupId!} groupName={group?.name} code={code!} filled={invites.filled} joined={invites.joined} onEmpty={invite} />
-            </Rise>
-            <Rise i={3} style={[styles.reward, height < 740 && { marginTop: spacing.md }]}>
-              <AppText variant="rowTitle" color="primary">A streak freeze for you both</AppText>
-              <AppText variant="body" color="secondary">You each get one when someone new joins from your invite.</AppText>
-            </Rise>
-          </>
+          <InviteScene title="Who's doing 2027 with you?" filled={invites.filled} groupName={group?.name}>
+            <InviteSeats uid={uid} groupId={activeGroupId!} groupName={group?.name} code={code!} filled={invites.filled} joined={invites.joined} onEmpty={invite} />
+          </InviteScene>
         );
         break;
       case 'promise':
@@ -335,11 +311,6 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
     }
   }
 
-  const sections = [...new Set(scenes.map((s) => SECTION[s]))];
-  const progress = sections.map((k) => {
-    const mine = scenes.map((s, i) => [s, i] as const).filter(([s]) => SECTION[s] === k);
-    return mine.filter(([, i]) => i <= at).length / mine.length;
-  });
   const showBack = at > 0 && scene !== 'done' && !hold.locked;
   const showSkip = scene !== 'done' && scene !== 'promise' && !hold.locked && !!data;
   const canRemind = seats.some((s) => !s.locked);
@@ -357,21 +328,11 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
           <Wash tier={scene === 'season' || !lockTier ? data.start.tier : lockTier} on={(scene === 'season' && (!drop || turned)) || (scene === 'lock' && hold.locked) || scene === 'done'} />
         </>
       ) : null}
-      <View style={styles.top}>
-        <Pressable onPress={back} disabled={!showBack} style={[styles.back, !showBack && { opacity: 0 }]} accessibilityRole="button" accessibilityLabel="Back" aria-hidden={!showBack}>
-          <Icon source="chevron-left" size={30} color={colors.textPrimary} />
-        </Pressable>
-        <View style={styles.segs} aria-hidden>{progress.map((p, i) => <Segment key={i} p={p} />)}</View>
-        <Pressable
-          onPress={scene === 'lock' ? notNow : () => { buzz.tap(); go('promise'); }}
-          disabled={!showSkip || saving}
-          style={[styles.skip, !showSkip && { opacity: 0 }]}
-          accessibilityRole="button"
-          aria-hidden={!showSkip}
-        >
-          <AppText variant="rowTitle" color="primary">{scene === 'lock' ? 'Not now' : 'Skip'}</AppText>
-        </Pressable>
-      </View>
+      <FlowTop
+        progress={sectionProgress(scenes, scene, SECTION)}
+        onBack={showBack ? back : null}
+        skip={showSkip ? { label: scene === 'lock' ? 'Not now' : 'Skip', onPress: scene === 'lock' ? notNow : () => { buzz.tap(); if (scenes.includes('promise')) go('promise'); else keepLock(); }, disabled: saving } : null}
+      />
 
       <ScrollView key={scene} style={{ flex: 1 }} contentContainerStyle={[styles.stage, height < 740 && { paddingTop: spacing.xs }, { width: inner }]} showsVerticalScrollIndicator={false} alwaysBounceVertical={false}>
         {body}
@@ -400,7 +361,7 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
             </PrimaryButton>
           </>
         ) : (
-          <PrimaryButton onPress={next} disabled={blocked} loading={!data}>{cta}</PrimaryButton>
+          <PrimaryButton onPress={next} disabled={blocked || saving} loading={!data || saving}>{cta}</PrimaryButton>
         )}
       </View>
     </View>
@@ -410,15 +371,7 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background, alignItems: 'center' },
   center: { justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
-  top: { flexDirection: 'row', alignItems: 'center', height: 44, gap: 14, paddingHorizontal: 24, alignSelf: 'stretch' },
-  back: { width: 44, height: 44, marginLeft: -12, alignItems: 'center', justifyContent: 'center' },
-  segs: { flex: 1, flexDirection: 'row', gap: 5 },
-  seg: { flex: 1, height: 3, borderRadius: 2, backgroundColor: colors.track, overflow: 'hidden' },
-  segFill: { height: '100%', backgroundColor: colors.primary },
-  skip: { height: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
   stage: { paddingTop: spacing.lg, paddingBottom: spacing.md, flexGrow: 1 },
-  spots: { flexDirection: 'row', alignItems: 'flex-end', gap: 14, marginTop: spacing.lg },
-  reward: { marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.divider, gap: 2 },
   ranks: { flexDirection: 'row' },
   rank: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
   swatch: { width: 22, height: 22, borderRadius: radius.chip },

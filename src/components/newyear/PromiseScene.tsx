@@ -6,6 +6,7 @@ import AppText from '../ui/AppText';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { streakMultiplier } from '../../mmr/constants';
 import { colors, spacing } from '../../theme';
+import type { FourWeeks } from '../../viewmodels/onboarding';
 import { promiseGoal, spreadDays, type NewYearAnswers } from '../../viewmodels/newYear';
 import { buzz, MARK_OFF, Rise, useCompact } from './parts';
 import { Title } from './QuestionScenes';
@@ -28,7 +29,8 @@ function Day({ n, height }: { n: number; height: number }) {
  * goals, four times over. Only their goal days light up, spread through the
  * week, so nobody reads it as "log every day".
  */
-export default function PromiseScene({ goals, hasGroup }: { goals: NewYearAnswers; hasGroup: boolean }) {
+export default function PromiseScene({ goals, hasGroup, fresh }: { goals: NewYearAnswers; hasGroup: boolean; /** A new member: their own four weeks. */ fresh?: FourWeeks }) {
+  const weeks = fresh?.labels ?? WEEKS;
   const compact = useCompact();
   useEffect(() => {
     const ts = WEEKS.map((_, w) => setTimeout(buzz.pick, START + (w * 7 + 6) * STEP));
@@ -36,7 +38,15 @@ export default function PromiseScene({ goals, hasGroup }: { goals: NewYearAnswer
   }, []);
   const main = promiseGoal(goals);
   const lit = spreadDays(main.days);
-  const lines: Array<[string, string]> = [
+  const lines: Array<[string, string]> = fresh ? [
+    ['What four weeks gets you', `${STREAK_BONUS}% more FP and a streak freeze.`],
+    main.days < 7
+      ? [`Any ${main.days} ${main.days === 1 ? 'day' : 'days'} you like`, 'Rest days are part of the plan.']
+      : ['Every day', "That's the goal you picked. You can still change it."],
+    fresh.warmUp
+      ? [`Week one starts ${fresh.starts}`, "Until then, logs can only earn you FP."]
+      : ['Missed one? Keep going', 'Locking in never costs you extra FP.'],
+  ] : [
     // The yearly reset puts week streaks at 0, so week 4 is the same for everyone.
     ['What four weeks gets you', `${STREAK_BONUS}% more FP and a streak freeze. Week streaks start over Jan 4, so everyone begins at zero.`],
     main.days < 7
@@ -50,7 +60,7 @@ export default function PromiseScene({ goals, hasGroup }: { goals: NewYearAnswer
     <>
       <Title sub="Locking in means keeping your own weekly goal for four weeks.">{`${main.label}. Four weeks.`}</Title>
       <Rise i={1} style={{ marginTop: compact ? 18 : 30, gap: compact ? 8 : 12 }}>
-        {WEEKS.map((label, w) => (
+        {weeks.map((label, w) => (
           <View key={label} style={styles.week} accessible accessibilityLabel={`Week of ${label}: ${main.label}`}>
             <AppText variant="cardLabel" color="secondary" style={styles.label}>{label}</AppText>
             <View style={styles.days}>

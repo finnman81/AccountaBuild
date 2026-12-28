@@ -15,28 +15,6 @@ export async function checkOnboardingStatus(uid: string): Promise<boolean> {
   return onboarding.completed === true && seenCurrentVersion;
 }
 
-export async function updateOnboardingStep(uid: string, step: number): Promise<void> {
-  if (!db) throw new Error('Firebase is not initialized');
-  
-  const userRef = doc(db, 'users', uid);
-  const userDoc = await getDoc(userRef);
-  const existingData = userDoc.exists() ? userDoc.data() : {};
-  const existingOnboarding: Partial<OnboardingData> = (existingData.onboarding as Partial<OnboardingData> | undefined) ?? {};
-
-  await setDoc(
-    userRef,
-    {
-      onboarding: {
-        ...existingOnboarding,
-        lastStep: step,
-        startedAt: existingOnboarding.startedAt ?? serverTimestamp(),
-      },
-      updatedAt: serverTimestamp(),
-    },
-    { merge: true }
-  );
-}
-
 export async function completeOnboarding(uid: string): Promise<void> {
   if (!db) throw new Error('Firebase is not initialized');
   

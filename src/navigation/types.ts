@@ -31,19 +31,9 @@ export type RootStackParamList = {
   WeekReview: { weekId?: string } | undefined;
   YearRecap: { year: number };
   /** The January 4 flow. `preview` saves and sends nothing. */
+  OnboardingPreview: undefined;
   NewYear: { version: import('../viewmodels/newYear').NewYearVersion; preview?: boolean };
   RankUp: { tier: import('../mmr/types').Tier; division: number | null; kind: 'promotion' | 'demotion'; mmr?: number };
-};
-
-export type OnboardingStackParamList = {
-  Welcome: undefined;
-  Goals: undefined;
-  MMRIntro: undefined;
-  BasicInfo: undefined;
-  Recommended: undefined;
-  Accountability: undefined;
-  Finish: undefined;
-  Group: undefined;
 };
 
 export type HomeStackParamList = {

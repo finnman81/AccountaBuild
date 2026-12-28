@@ -35,7 +35,7 @@ const Marks = React.memo(function Marks({ lit, size, tint }: { lit: number; size
  * 28 marks that light one by one while `p` winds from 0 to 1, with a padlock that closes
  * at the end. The marks light in the member's rank color; the padlock takes it once shut.
  */
-export function LockDial({ p, shut, lit, size, tier, locked }: { p: SharedValue<number>; shut: SharedValue<number>; lit: number; size: number; tier?: Tier | null; locked: boolean }) {
+export function LockDial({ p, shut, lit, size, tier, locked, label = NEW_YEAR.weeksLabel }: { p: SharedValue<number>; shut: SharedValue<number>; lit: number; size: number; tier?: Tier | null; locked: boolean; /** Under the 4: which weeks. */ label?: string }) {
   const tint = tier ? tierColors[tier].start : colors.primary;
   const metal = locked ? tint : colors.primary;
   const reduce = useReduceMotion();
@@ -50,7 +50,7 @@ export function LockDial({ p, shut, lit, size, tier, locked }: { p: SharedValue<
       <Animated.View style={ring}><Marks lit={lit} size={size} tint={tint} /></Animated.View>
       <Animated.View style={[styles.mid, number]}>
         <Big size={size * 0.32}>{NEW_YEAR.weeks}</Big>
-        <AppText variant="body" color="secondary">{NEW_YEAR.weeksLabel}</AppText>
+        <AppText variant="body" color="secondary" style={{ textAlign: 'center' }}>{size < 250 ? label.replace(', ', '\n') : label}</AppText>
       </Animated.View>
       <Animated.View style={[styles.mid, lock]} pointerEvents="none">
         <Animated.View style={shackle}>
@@ -125,7 +125,7 @@ export function useLockHold(onLocked: () => void) {
   return { p, shut, lit, locked, press, release, lockNow, reopen };
 }
 
-export function HoldButton({ hold, width }: { hold: ReturnType<typeof useLockHold>; width: number }) {
+export function HoldButton({ hold, width, name = 'Lock in January' }: { hold: ReturnType<typeof useLockHold>; width: number; name?: string }) {
   const fill = useAnimatedStyle(() => ({ width: hold.p.value * width }));
   const label = hold.locked ? 'Locked in' : 'Hold to lock in';
   return (
@@ -134,7 +134,7 @@ export function HoldButton({ hold, width }: { hold: ReturnType<typeof useLockHol
       onPressOut={hold.release}
       pressRetentionOffset={200}
       accessibilityRole="button"
-      accessibilityLabel={hold.locked ? 'Locked in' : 'Lock in January'}
+      accessibilityLabel={hold.locked ? 'Locked in' : name}
       accessibilityActions={[{ name: 'activate' }]}
       onAccessibilityAction={hold.lockNow}
       style={[styles.hold, { width }]}
