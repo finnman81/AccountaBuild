@@ -43,8 +43,8 @@ export function LockDial({ p, shut, lit, size }: { p: SharedValue<number>; shut:
     <Animated.View style={[{ width: size, height: size, alignSelf: 'center' }, thud]}>
       <Animated.View style={ring}><Marks lit={lit} size={size} /></Animated.View>
       <Animated.View style={[styles.mid, number]}>
-        <Big size={size * 0.32}>{N}</Big>
-        <AppText variant="body" color="secondary">{NEW_YEAR.daysLabel}</AppText>
+        <Big size={size * 0.32}>{NEW_YEAR.weeks}</Big>
+        <AppText variant="body" color="secondary">{NEW_YEAR.weeksLabel}</AppText>
       </Animated.View>
       <Animated.View style={[styles.mid, lock]} pointerEvents="none">
         <Animated.View style={shackle}>

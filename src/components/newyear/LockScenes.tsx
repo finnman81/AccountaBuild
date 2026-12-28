@@ -54,7 +54,7 @@ export function DoneScene({ seats, inLockdown, me, size }: { seats: Seat[]; inLo
   if (!seats.length) {
     return (
       <>
-        <Title sub="28 days. One log at a time.">You're locked in</Title>
+        <Title sub="Four weeks of your goals.">You're locked in</Title>
         <Rise i={1} style={{ marginTop: 40 }}><LockDial p={full} shut={full} lit={NEW_YEAR.days} size={size} /></Rise>
       </>
     );
@@ -67,7 +67,7 @@ export function DoneScene({ seats, inLockdown, me, size }: { seats: Seat[]; inLo
   ].slice(0, Math.max(SHOWN, others + 1));
   return (
     <>
-      <Title sub={inLockdown ? 'January Lockdown is on. 28 days, together.' : '28 days, together.'}>You're locked in</Title>
+      <Title sub={inLockdown ? 'January Lockdown is on. Four weeks, together.' : 'Four weeks, together.'}>You're locked in</Title>
       <Rise i={1} style={styles.count}>
         <Pop k={counted ? 1 : 0}><Big size={120}>{others + (counted ? 1 : 0)}</Big></Pop>
         <Big size={30} style={{ color: colors.textSecondary, marginBottom: 18 }}>{`of ${seats.length + 1} in your group`}</Big>

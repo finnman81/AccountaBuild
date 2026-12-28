@@ -5,6 +5,7 @@ import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withDelay
 import AppText from '../ui/AppText';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { colors, spacing } from '../../theme';
+import { promiseParts, spreadDays, type NewYearAnswers } from '../../viewmodels/newYear';
 import { buzz, MARK_OFF, Rise, useCompact } from './parts';
 import { Title } from './QuestionScenes';
 
@@ -20,27 +21,39 @@ function Day({ n, height }: { n: number; height: number }) {
   return <Animated.View style={[styles.day, { height }, anim]} />;
 }
 
-/** What "lock in January" means, just before they do it. The 28 marks here are the 28 on the dial. */
-export default function PromiseScene({ hasGroup, inLockdown }: { hasGroup: boolean; inLockdown: boolean }) {
+/**
+ * What "lock in January" means, just before they do it: their own weekly
+ * goals, four times over. Only their goal days light up, spread through the
+ * week, so nobody reads it as "log every day".
+ */
+export default function PromiseScene({ goals, hasGroup }: { goals: NewYearAnswers; hasGroup: boolean }) {
   const compact = useCompact();
   useEffect(() => {
     const ts = WEEKS.map((_, w) => setTimeout(buzz.pick, START + (w * 7 + 6) * STEP));
     return () => ts.forEach(clearTimeout);
   }, []);
-  const lines = [
-    ...(hasGroup ? [['Your group sees it', "Everyone who locks in shows up by name."]] : []),
-    ...(inLockdown ? [['Every log counts', 'Each day you log lights a mark on your January Lockdown dial.']] : []),
-    ['Missed a day? Keep going', 'Locking in never costs you extra FP.'],
-  ] as Array<[string, string]>;
+  const { main, rest } = promiseParts(goals);
+  const lit = spreadDays(main.days);
+  const lines: Array<[string, string]> = [
+    main.days < 7
+      ? [`Any ${main.days} ${main.days === 1 ? 'day' : 'days'} you like`, 'Rest days are part of the plan.']
+      : ['Every day', "That's the goal you picked. You can still change it."],
+    ...(rest.length ? [['Plus your other goals', `${rest.join(' and ')}.`] as [string, string]] : []),
+    hasGroup
+      ? ['Your group sees you locked in', 'A missed day never costs extra FP.']
+      : ['Missed one? Keep going', 'Locking in never costs you extra FP.'],
+  ];
   return (
     <>
-      <Title sub="Locking in is a promise: your goals, every week, Jan 4 to 31.">28 days. No quitting.</Title>
+      <Title sub="Locking in means keeping your own weekly goal for four weeks.">{`${main.label}. Four weeks.`}</Title>
       <Rise i={1} style={{ marginTop: compact ? 18 : 30, gap: compact ? 8 : 12 }}>
         {WEEKS.map((label, w) => (
-          <View key={label} style={styles.week} accessible accessibilityLabel={`Week ${w + 1} starts ${label}`}>
+          <View key={label} style={styles.week} accessible accessibilityLabel={`Week of ${label}: ${main.label}`}>
             <AppText variant="cardLabel" color="secondary" style={styles.label}>{label}</AppText>
             <View style={styles.days}>
-              {Array.from({ length: 7 }, (_, d) => <Day key={d} n={w * 7 + d} height={compact ? 26 : 36} />)}
+              {lit.map((on, d) => (on
+                ? <Day key={d} n={w * 7 + d} height={compact ? 26 : 36} />
+                : <View key={d} style={[styles.day, { height: compact ? 26 : 36, backgroundColor: MARK_OFF }]} />))}
             </View>
           </View>
         ))}

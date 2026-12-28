@@ -287,7 +287,7 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
         );
         break;
       case 'promise':
-        body = <PromiseScene hasGroup={seats.length > 0} inLockdown={inLockdown} />;
+        body = <PromiseScene goals={goals} hasGroup={seats.length > 0} />;
         cta = "I'm ready";
         break;
       case 'lock': {

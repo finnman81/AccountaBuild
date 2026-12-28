@@ -22,7 +22,8 @@ export const NEW_YEAR = {
   /** groups/{id}/signatures/{commitId}_{uid} */
   commitId: 'january-2027',
   days: 28,
-  daysLabel: 'days, Jan 4 to 31',
+  weeks: 4,
+  weeksLabel: 'weeks, Jan 4 to 31',
 } as const;
 
 export type NewYearVersion = 'full' | 'short';
@@ -114,6 +115,25 @@ const PARTS: Array<[keyof NewYearAnswers, Array<keyof NewYearAnswers>]> = [
 /** Numbers under a switch that is off (and was off) don't count as a change. */
 export function goalsChanged(a: NewYearAnswers, b: NewYearAnswers): boolean {
   return PARTS.some(([on, nums]) => a[on] !== b[on] || (b[on] === true && nums.some((k) => a[k] !== b[k])));
+}
+
+/** The goal the promise is drawn around, and the others in words. */
+export function promiseParts(a: NewYearAnswers): { main: { days: number; label: string }; rest: string[] } {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const parts = [
+    ...(a.workouts ? [{ days: a.days, label: `${n(a.days, 'workout', 'workouts')} a week`, short: '' }] : []),
+    ...(a.calories ? [{ days: a.calorieDays, label: `${n(a.calorieDays, 'calorie day', 'calorie days')} a week`, short: n(a.calorieDays, 'calorie day', 'calorie days') }] : []),
+    ...(a.weight ? [{ days: a.weighIns, label: `${n(a.weighIns, 'weigh-in', 'weigh-ins')} a week`, short: n(a.weighIns, 'weigh-in', 'weigh-ins') }] : []),
+  ];
+  const [main = { days: 3, label: 'Your goals', short: '' }, ...others] = parts;
+  return { main: { days: main.days, label: main.label }, rest: others.map((p) => (others.length === 1 ? p.label : p.short)) };
+}
+
+/** Which of Mon to Sun to light for a goal of `n` days: spread out, with rest between. */
+export function spreadDays(n: number): boolean[] {
+  const SPREAD = [[], [2], [1, 4], [0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 4, 5], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5, 6]];
+  const on = SPREAD[Math.max(0, Math.min(7, Math.round(n)))]!;
+  return Array.from({ length: 7 }, (_, d) => on.includes(d));
 }
 
 /** "4 hours", "1 hour", "3 hr 45 min". */

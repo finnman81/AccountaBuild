@@ -1,7 +1,7 @@
 import { bandForMMR } from '../../src/mmr/ranks';
 import { isoWeekIdInTz, seasonIdFromDate } from '../../src/mmr/time';
 import {
-  averageTrainingDays, clockShort, goalsChanged, hoursLabel, NEW_YEAR, newYearOpen, newYearVersion, rankAfterReset, suggestedDays, usualLogHour,
+  averageTrainingDays, clockShort, goalsChanged, hoursLabel, promiseParts, spreadDays, NEW_YEAR, newYearOpen, newYearVersion, rankAfterReset, suggestedDays, usualLogHour,
 } from '../../src/viewmodels/newYear';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -86,5 +86,18 @@ describe('goals picked in the flow count that same week', () => {
 describe('hoursLabel', () => {
   it('reads like a person wrote it', () => {
     expect([60, 240, 300, 225, 45].map(hoursLabel)).toEqual(['1 hour', '4 hours', '5 hours', '3 hr 45 min', '45 min']);
+  });
+});
+
+describe('what locking in means', () => {
+  const base = { workouts: true, days: 3, calories: false, kcal: 2000, calorieDays: 5, weight: false, weighIns: 1 };
+  it('lights only the goal days', () => {
+    for (let n = 1; n <= 7; n += 1) expect(spreadDays(n).filter(Boolean)).toHaveLength(n);
+  });
+  it('is drawn around the workout goal, with the rest in words', () => {
+    expect(promiseParts(base)).toEqual({ main: { days: 3, label: '3 workouts a week' }, rest: [] });
+    expect(promiseParts({ ...base, calories: true }).rest).toEqual(['5 calorie days a week']);
+    expect(promiseParts({ ...base, days: 1, calories: true, weight: true })).toEqual({ main: { days: 1, label: '1 workout a week' }, rest: ['5 calorie days', '1 weigh-in'] });
+    expect(promiseParts({ ...base, workouts: false, calories: true }).main).toEqual({ days: 5, label: '5 calorie days a week' });
   });
 });
