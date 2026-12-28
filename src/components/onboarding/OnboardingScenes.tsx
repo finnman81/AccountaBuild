@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Image, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { Icon } from 'react-native-paper';
 
@@ -12,6 +12,7 @@ import Text from '../ui/Text';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { STARTING_DIVISION, STARTING_TIER } from '../../mmr/constants';
 import type { Tier } from '../../mmr/types';
+import type { Invite } from '../../services/inviteLinks';
 import { colors, radius, spacing, tierColors } from '../../theme';
 import { display } from '../../theme/fonts';
 import { typography } from '../../theme/typography';
@@ -147,8 +148,44 @@ export function WhyGroupScene() {
   );
 }
 
+/** The group a friend asked them into: who, how many, and the faces. */
+export function FriendScene({ invite }: { invite: Invite }) {
+  const compact = useCompact();
+  const { width } = useWindowDimensions();
+  const { by, name, faces, count } = invite;
+  const more = count - faces.length;
+  const face = Math.min(compact ? 84 : 104, Math.floor((Math.min(width, 520) - 48 - 32) / 3));
+  return (
+    <>
+      <Title sub={by ? `${by} is saving you a spot.` : 'Someone is saving you a spot.'}>{by ? `${by} wants you in ${name}` : `You're invited to ${name}`}</Title>
+      {faces.length ? (
+        <Rise i={1} style={[styles.faces, compact && { marginTop: spacing.md }]}>
+          {faces.map((f, i) => (
+            <View key={i} style={{ width: face, alignItems: 'center', gap: 7 }}>
+              <View style={[styles.face, { width: face, height: face }, !!by && i === 0 && styles.faceBy]}>
+                {f.photoURL ? <Image source={{ uri: f.photoURL }} style={{ width: '100%', height: '100%' }} /> : <Big size={Math.round(face * 0.42)}>{f.name.slice(0, 1).toUpperCase()}</Big>}
+              </View>
+              <AppText variant="cardLabel" color={by && i === 0 ? 'primary' : 'secondary'} numberOfLines={1}>{f.name}</AppText>
+            </View>
+          ))}
+          {more > 0 ? (
+            <View style={{ width: face, alignItems: 'center', gap: 7 }}>
+              <View style={[styles.face, { width: face, height: face }]}><Big size={Math.round(face * 0.36)}>{`+${more}`}</Big></View>
+              <AppText variant="cardLabel" color="secondary">more</AppText>
+            </View>
+          ) : null}
+        </Rise>
+      ) : null}
+      <Rise i={2} style={styles.terms}>
+        <AppText variant="rowTitle" color="primary">{"You'll see each other's logs"}</AppText>
+        <AppText variant="body" color="secondary">{"That's how it works. You join once your goals are set."}</AppText>
+      </Rise>
+    </>
+  );
+}
+
 /** One big line to type into: a code, or a name. */
-export function EntryScene({ title, sub, error, ...input }: { title: string; sub: string; error: string | null } & React.ComponentProps<typeof TextInput>) {
+export function EntryScene({ title, sub, error, onPaste, ...input }: { title: string; sub: string; error: string | null; /** Shows a Paste button. */ onPaste?: () => void } & React.ComponentProps<typeof TextInput>) {
   return (
     <>
       <Title sub={sub}>{title}</Title>
@@ -162,6 +199,11 @@ export function EntryScene({ title, sub, error, ...input }: { title: string; sub
           style={[styles.entry, !!error && { borderBottomColor: colors.danger }]}
         />
         {error ? <AppText variant="body" color="danger" style={{ marginTop: spacing.md }}>{error}</AppText> : null}
+        {onPaste ? (
+          <PressableScale style={[styles.connect, { alignSelf: 'flex-start', marginTop: spacing.lg }]} onPress={() => { buzz.tap(); onPaste(); }} accessibilityRole="button">
+            <Text style={styles.connectText}>Paste my invite</Text>
+          </PressableScale>
+        ) : null}
       </Rise>
     </>
   );
@@ -194,6 +236,10 @@ const styles = StyleSheet.create({
   ladder: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
   rung: { flex: 1, borderRadius: 3 },
   ends: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm },
+  faces: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 16, rowGap: 18, marginTop: spacing.xl },
+  face: { borderRadius: radius.pill, backgroundColor: colors.surface2, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  faceBy: { borderWidth: 3, borderColor: colors.primary },
+  terms: { marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.divider, gap: 2 },
   shareHead: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md, marginBottom: 9 },
   track: { height: 20, borderRadius: 3, backgroundColor: colors.surface, overflow: 'hidden' },
   entry: { ...typography.displayTitle, fontFamily: display.extrabold, color: colors.textPrimary, height: 68, paddingVertical: 0, borderBottomWidth: 2, borderBottomColor: colors.textMuted },

@@ -217,7 +217,7 @@ export default function AppNavigator() {
               options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
             />
             <Stack.Screen name="OnboardingPreview" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}>
-              {({ navigation }) => <OnboardingScreen onExit={() => navigation.goBack()} />}
+              {({ navigation, route }) => <OnboardingScreen onExit={() => navigation.goBack()} invited={route.params?.invited} />}
             </Stack.Screen>
           </>
         )}

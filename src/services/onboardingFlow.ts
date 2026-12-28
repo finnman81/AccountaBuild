@@ -7,6 +7,7 @@ import { NEW_YEAR, type NewYearAnswers } from '../viewmodels/newYear';
 import { modeOf, STEP, type FourWeeks, type Intent, type OnboardingScene } from '../viewmodels/onboarding';
 import type { GoalMode } from '../utils/recommendedTargets';
 import { DEFAULT_NOTIF_GROUPS, saveNotifLevelSettings, setAppNotificationSetting } from './appSettings';
+import type { Invite } from './inviteLinks';
 import { goalChangeTiming, saveWeightGoalPlan, upsertGoal } from './mmrGoals';
 import { signJanuary, type NotifAnswers } from './newYear';
 import { updateMyProfile } from './profile';
@@ -23,6 +24,9 @@ export type OnboardingDraft = {
   stats: BodyStats;
   plan: WeightGoalPlan | null;
   notifs: NotifAnswers;
+  /** The group a friend asked them into, and whether they said yes. */
+  invite: Invite | null;
+  coming: boolean;
   joined: { groupId: string; joinCode: string; name: string } | null;
   locked: boolean;
 };

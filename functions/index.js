@@ -1141,6 +1141,10 @@ exports.reminderSlots = onSchedule(
 // ---------------------------------------------------------------------------
 const { rebuildBadgesPublic: rebuildBadgesForInviter } = require('./badges');
 const inviteCodes = require('./invite-codes');
+exports.invitePreview = onCall(async (request) => {
+  if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in first.');
+  return { invite: await inviteCodes.previewForCode(db, request.data?.code) };
+});
 exports.creditInviter = onDocumentWritten('groups/{groupId}/members/{memberId}', async (event) => {
   const isNew = !event.data?.before?.exists;
   const before = event.data?.before?.exists ? event.data.before.data() || {} : {};

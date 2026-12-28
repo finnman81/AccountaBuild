@@ -89,4 +89,36 @@ async function deleteCodesForGroup(db, groupId) {
   return snap.size;
 }
 
-module.exports = { ensureInviteCode, inviterForCode, deleteCodesForGroup };
+const FACES = 5;
+const firstName = (raw) => {
+  const t = String(raw ?? '').trim().split('@')[0].split(/\s+/)[0];
+  return t || null;
+};
+
+/**
+ * What someone holding a code sees before they join: the group's name, who
+ * sent it, how many people are in it and a few faces. First names only, since
+ * they aren't in the group yet. Null when the code leads nowhere.
+ */
+async function previewForCode(db, code) {
+  const c = String(code ?? '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{6}$/.test(c)) return null;
+  const snap = await db.doc(`joinCodes/${c}`).get();
+  const groupId = snap.exists ? snap.get('groupId') : null;
+  if (!groupId) return null;
+  const [group, members] = await Promise.all([db.doc(`groups/${groupId}`).get(), db.collection(`groups/${groupId}/members`).get()]);
+  if (!group.exists) return null;
+  const ids = members.docs.map((d) => d.id);
+  const by = ids.includes(snap.get('inviterUid')) ? snap.get('inviterUid') : null;
+  const shown = [...(by ? [by] : []), ...ids.filter((x) => x !== by)].slice(0, FACES);
+  const people = shown.length ? await db.getAll(...shown.map((x) => db.doc(`publicUsers/${x}`))) : [];
+  return {
+    groupId,
+    name: group.get('name') || snap.get('name') || 'this group',
+    by: by ? firstName(people[0]?.get('displayName')) : null,
+    count: ids.length,
+    faces: people.map((p) => ({ name: firstName(p.get('displayName')) ?? '', photoURL: p.get('photoURL') ?? null })),
+  };
+}
+
+module.exports = { ensureInviteCode, inviterForCode, deleteCodesForGroup, previewForCode };

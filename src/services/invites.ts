@@ -82,9 +82,11 @@ type SmsModule = {
  * opens instead. Don't import expo-contacts or expo-sms here: they throw at
  * load on builds without them.
  */
-export async function textInvite(target: Target): Promise<boolean> {
-  const { uid, groupId, groupName, code } = target;
-  const message = buildInviteMessage(groupName, code);
+export async function textInvite(who: Target | (() => Target | null)): Promise<boolean> {
+  const latest = () => (typeof who === 'function' ? who() : who);
+  const target = latest();
+  if (!target) return false;
+  const { uid, groupId } = target;
   try {
     if (Platform.OS === 'ios') {
       const contacts = requireOptionalNativeModule<ContactsModule>('ExpoContacts');
@@ -93,21 +95,57 @@ export async function textInvite(target: Target): Promise<boolean> {
         const person = await contacts.presentContactPickerAsync();
         if (!person) return false;
         const to = textAddress(person);
-        if (!to) return await sendInvite(target);
+        const now = latest() ?? target;
+        if (!to) return await sendInvite(now);
         // The picker is still sliding away; a sheet opened on top of it is dropped.
-        await new Promise((r) => setTimeout(r, 700));
-        const res = await sms.sendSMSAsync([to], message, {});
+        await new Promise((r) => setTimeout(r, SHEET_GAP_MS));
+        const res = await sms.sendSMSAsync([to], buildInviteMessage(now.groupName, now.code), {});
         if (res?.result !== 'sent') return false;
         await countInvite(uid, groupId, person.name ?? [person.firstName, person.lastName].filter(Boolean).join(' '));
         return true;
       }
     }
-    await Linking.openURL(smsLink(Platform.OS, message));
+    await Linking.openURL(smsLink(Platform.OS, buildInviteMessage(target.groupName, target.code)));
   } catch {
     return sendInvite(target); // no texting on this device
   }
   await countInvite(uid, groupId, null);
   return true;
+}
+
+/** This phone can open contacts inside the app and text the person picked. */
+export async function canPickContacts(): Promise<boolean> {
+  if (Platform.OS !== 'ios') return false;
+  try {
+    const sms = requireOptionalNativeModule<SmsModule>('ExpoSMS');
+    return !!requireOptionalNativeModule<ContactsModule>('ExpoContacts')?.presentContactPickerAsync && !!(await sms?.isAvailableAsync?.());
+  } catch {
+    return false;
+  }
+}
+
+/** Contacts, without the text: the setup preview. Null when they closed it. */
+export async function pickContactName(): Promise<string | null> {
+  const p = await requireOptionalNativeModule<ContactsModule>('ExpoContacts')?.presentContactPickerAsync?.().catch(() => null);
+  return p ? p.name ?? [p.firstName, p.lastName].filter(Boolean).join(' ') : null;
+}
+
+/** One sheet has to be gone before the next can open. */
+export const SHEET_GAP_MS = 700;
+
+/**
+ * Contacts, text, contacts again, until every seat is taken or they stop.
+ * Each person is still picked and sent by hand (rule 5.1.2 above). `target`
+ * is asked each time: their own code can land while contacts is open.
+ */
+export async function textInvites(target: () => Target | null): Promise<void> {
+  const chain = await canPickContacts();
+  for (;;) {
+    const t = target();
+    if (!t || (await getInvitesSent(t.uid, t.groupId)) >= INVITE_SEATS) return;
+    if (!(await textInvite(target)) || !chain) return;
+    await new Promise((r) => setTimeout(r, SHEET_GAP_MS));
+  }
 }
 
 /** People in this group who came in through my invite. */

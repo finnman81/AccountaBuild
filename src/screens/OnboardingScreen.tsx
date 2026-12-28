@@ -1,8 +1,9 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, BackHandler, Keyboard, LayoutAnimation, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, BackHandler, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CommonActions } from '@react-navigation/native';
+import * as Clipboard from 'expo-clipboard';
 
 import FlowTop, { sectionProgress, Wash } from '../components/newyear/FlowTop';
 import InviteScene from '../components/newyear/InviteScene';
@@ -11,7 +12,7 @@ import { LockScene, type Term } from '../components/newyear/LockScenes';
 import { buzz, Rise } from '../components/newyear/parts';
 import PromiseScene from '../components/newyear/PromiseScene';
 import { CaloriesScene, FrequencyScene, levelOf, RuleScene, Title, VoiceScene, WeightScene, WhenScene, WorkoutsScene } from '../components/newyear/QuestionScenes';
-import { EntryScene, HealthRow, HelloScene, IntentScene, RanksScene, WhyGroupScene } from '../components/onboarding/OnboardingScenes';
+import { EntryScene, FriendScene, HealthRow, HelloScene, IntentScene, RanksScene, WhyGroupScene } from '../components/onboarding/OnboardingScenes';
 import TargetScene from '../components/onboarding/TargetScene';
 import PersonalEstimate from '../components/onboarding/PersonalEstimate';
 import MetalRankCard from '../components/rank/MetalRankCard';
@@ -25,8 +26,8 @@ import { navigationRef } from '../navigation/navigationRef';
 import { createGroup, inviteCodeOf, joinGroupByCode } from '../services/groups';
 import { androidHealthPromptSafe, requestHealthPermissions } from '../services/health/healthService';
 import { updateHealthSettings } from '../services/healthSettings';
-import { clearPendingJoinCode, fetchJoinPreview, peekPendingJoinCode, type JoinPreview } from '../services/inviteLinks';
-import { INVITE_SEATS, textInvite } from '../services/invites';
+import { clearPendingJoinCode, fetchInvite, fetchJoinPreview, peekPendingJoinCode, type JoinPreview } from '../services/inviteLinks';
+import { canPickContacts, INVITE_SEATS, pickContactName, SHEET_GAP_MS, textInvites } from '../services/invites';
 import { getNotificationPermissionsStatus, requestNotificationPermissions } from '../services/notifications';
 import { completeOnboarding } from '../services/onboarding';
 import { clearDraft, finishAnswers, FRESH_NOTIFS, loadDraft, loadExisting, markStep, saveDraft, saveOnboardingGoals, type OnboardingDraft } from '../services/onboardingFlow';
@@ -37,10 +38,11 @@ import { todayYYYYMMDD } from '../utils/dates';
 import { friendlyNameFromDisplayName } from '../utils/formatters';
 import { recommendTargets } from '../utils/recommendedTargets';
 import { clockShort, NEW_YEAR, type NewYearAnswers } from '../viewmodels/newYear';
+import { codeFromPaste, initialsOf } from '../viewmodels/textInvite';
 import { fourWeeksFrom, modeOf, onboardingScenes, startingAnswers, type Intent, type OnboardingScene as Scene } from '../viewmodels/onboarding';
 
 const SECTION: Record<Scene, number> = {
-  hello: 0, intent: 0, ranks: 0, workouts: 1, rule: 1, calories: 1, weight: 1, target: 1,
+  hello: 0, friend: 0, intent: 0, ranks: 0, workouts: 1, rule: 1, calories: 1, weight: 1, target: 1,
   group: 2, invite: 2, frequency: 3, when: 3, voice: 3, promise: 4, lock: 4, first: 4,
 };
 const SAVE_TIMEOUT_MS = 12_000;
@@ -55,6 +57,8 @@ const fresh = (): OnboardingDraft => ({
   stats: { sex: null, age: null, heightIn: null, weightLb: null },
   plan: null,
   notifs: FRESH_NOTIFS,
+  invite: null,
+  coming: false,
   joined: null,
   locked: false,
 });
@@ -88,7 +92,7 @@ function useKeyboardCover(): number {
  * is saved at the lock. Closing the app keeps the place. `onExit` = a preview:
  * it plays as a brand-new member and writes, joins and sends nothing.
  */
-export default function OnboardingScreen({ onExit }: { onExit?: () => void }) {
+export default function OnboardingScreen({ onExit, invited }: { onExit?: () => void; /** Preview only: play it as someone your group invited. */ invited?: boolean }) {
   const preview = !!onExit;
   const { user } = useContext(AuthContext);
   const uid = user?.uid ?? '';
@@ -128,19 +132,31 @@ export default function OnboardingScreen({ onExit }: { onExit?: () => void }) {
   const [code, setCode] = useState('');
   const [groupName, setGroupName] = useState('');
   const [found, setFound] = useState<JoinPreview | null>(null);
-  const [invitedTo, setInvitedTo] = useState<string | null>(null);
+  const invite = d?.invite ?? null;
+  const open = !!d && !d.invite && !d.joined && groupsLoaded && !groups.length;
   useEffect(() => {
-    if (preview) return;
+    if (preview || !open) return;
     let live = true;
-    void peekPendingJoinCode().then(async (c) => {
-      if (!c || !live) return;
-      setCode(c);
-      setMode('join');
-      const p = await fetchJoinPreview(c).catch(() => null);
-      if (live && p) setInvitedTo(p.name);
+    // Looked at again on every return to the app: they may go back to tap the link.
+    const look = () => void peekPendingJoinCode().then(async (c) => {
+      const inv = c && live ? await fetchInvite(c) : null;
+      if (live && inv) put({ invite: inv });
     });
-    return () => { live = false; };
-  }, [preview]);
+    look();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') look(); });
+    return () => { live = false; sub.remove(); };
+  }, [preview, open, put]);
+  // The preview shows your own group, as a friend you invited would see it.
+  const mine = groups.find((g) => g.groupId === activeGroupId) ?? groups[0];
+  const { seats: myGroup, me } = useJanuarySeats(invited ? mine?.groupId ?? null : null, invited ? uid : '');
+  useEffect(() => {
+    if (!invited || !mine) return;
+    const first = (n: string) => n.split(' ')[0]!;
+    const faces = [{ name: first(me.name), photoURL: me.photoURL }, ...myGroup.map((s) => ({ name: first(s.name), photoURL: s.photoURL }))];
+    put({ invite: { code: 'PREVEW', name: mine.name, by: first(me.name), count: faces.length, faces: faces.slice(0, 5) } });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [invited, mine?.groupId, me.name, me.photoURL, myGroup.map((s) => s.name + s.photoURL).join(), put]);
+  const [canPaste, setCanPaste] = useState(false);
   useEffect(() => {
     const c = code.trim().toUpperCase();
     setFound(null);
@@ -161,13 +177,14 @@ export default function OnboardingScreen({ onExit }: { onExit?: () => void }) {
   const inviteName = group?.name ?? joined?.name;
   const invites = useInviteSeats(preview ? null : uid, preview ? null : groupId);
   const { seats } = useJanuarySeats(preview ? null : groupId, preview ? '' : uid);
-  const [notSent, setNotSent] = useState(false); // preview only
+  const [picked, setPicked] = useState<string[]>([]); // preview only
+  const filled = preview ? picked.length : invites.filled;
   // While the group step is on screen it stays in the list, or it would vanish
   // under them the moment the join lands.
   const hadGroup = !preview && !joined && groups.length > 0 && scene !== 'group';
 
   const scenes = useMemo<Scene[]>(
-    () => onboardingScenes({ goals: d?.goals ?? startingAnswers(null), level: d ? levelOf(d.notifs) : 'standard', hadGroup: hadGroup || (!!joined && scene !== 'group'), inGroup: !!joined || hadGroup }),
+    () => onboardingScenes({ goals: d?.goals ?? startingAnswers(null), level: d ? levelOf(d.notifs) : 'standard', hadGroup: hadGroup || (!!joined && scene !== 'group'), inGroup: !!joined || hadGroup, invited: (!!d?.invite && !joined) || scene === 'friend', coming: !!d?.coming && !joined && scene !== 'group' }),
     [d, hadGroup, joined, scene],
   );
   const at = scenes.indexOf(scene);
@@ -202,11 +219,25 @@ export default function OnboardingScreen({ onExit }: { onExit?: () => void }) {
     buzz.tap();
     const to = following();
     const lastNotif = !editing && SECTION[scene] === 3 && SECTION[to] !== 3;
-    if (preview) return go(to);
+    const answered = !editing && SECTION[scene] === 1 && SECTION[to] !== 1;
+    const accepted = answered && d.coming && !joined ? invite : null;
+    if (preview) return accepted ? enter({ groupId: 'preview', joinCode: 'PREVEW', name: accepted.name }) : go(to);
     try {
       setBusy(true);
       // Before the group step: nobody joins a group without goals to score.
-      if (!editing && SECTION[scene] === 1 && SECTION[to] !== 1) await inTime(saveOnboardingGoals(uid, d));
+      if (answered) await inTime(saveOnboardingGoals(uid, d));
+      if (accepted) {
+        try {
+          return await join(accepted.code, accepted.name);
+        } catch (e) {
+          // The invite went stale while they were answering. Let them fix it.
+          put({ coming: false });
+          setCode(accepted.code);
+          setMode('join');
+          go('group');
+          return setError(joinError(e));
+        }
+      }
       if (lastNotif) await requestNotificationPermissions().catch(() => {});
       go(to);
     } catch {
@@ -218,10 +249,11 @@ export default function OnboardingScreen({ onExit }: { onExit?: () => void }) {
   const back = useCallback(() => {
     if (busy) return;
     if (scene === 'group' && mode !== 'why') { buzz.tap(); setError(null); Keyboard.dismiss(); return setMode('why'); }
+    if (scene === 'friend' && !invite) { buzz.tap(); return go('hello'); }
     if (at <= 0 || scene === 'first') return;
     buzz.tap();
     go(editing ? 'lock' : scenes[at - 1]!);
-  }, [at, busy, editing, go, mode, scene, scenes]);
+  }, [at, busy, editing, go, invite, mode, scene, scenes]);
 
   const setGoals = (p: Partial<NewYearAnswers>) => setD((x) => (x ? { ...x, goals: { ...x.goals, ...p } } : x));
   const pickIntent = (intent: Intent) => {
@@ -237,6 +269,38 @@ export default function OnboardingScreen({ onExit }: { onExit?: () => void }) {
     put({ joined: g });
     go('invite');
   };
+  const join = async (c: string, name: string) => {
+    const displayName = user?.displayName ?? friendlyNameFromDisplayName(user?.email ?? null, uid);
+    const res = await joinGroupByCode({ uid, displayName, joinCode: c });
+    await clearPendingJoinCode().catch(() => {});
+    await setActiveGroupId(res.groupId).catch(() => {});
+    enter({ groupId: res.groupId, joinCode: c, name });
+  };
+  const joinError = (e: unknown) => (/not found/i.test(e instanceof Error ? e.message : '') ? "We can't find that code. Check it with your friend." : "That didn't work. Check your connection and try again.");
+  const paste = async () => {
+    const c = codeFromPaste(await Clipboard.getStringAsync().catch(() => null));
+    if (!c) return setError("That's not an invite. Copy your friend's message and try again.");
+    setError(null);
+    setCode(c);
+  };
+  // "A friend invited me": from the code to their group's page.
+  const lookUp = async () => {
+    if (busy) return;
+    buzz.tap();
+    Keyboard.dismiss();
+    if (preview) return put({ invite: { code, name: found?.name ?? 'Iron Circle', by: null, count: 0, faces: [] } });
+    setBusy(true);
+    const inv = await fetchInvite(code).catch(() => null);
+    setBusy(false);
+    if (inv) put({ invite: inv }); else setError("We can't find that code. Check it with your friend.");
+  };
+  const answerInvite = (yes: boolean) => {
+    buzz[yes ? 'done' : 'tap']();
+    if (!yes) void clearPendingJoinCode().catch(() => {});
+    put(yes ? { coming: true } : { coming: false, invite: null });
+    setCode('');
+    go('intent');
+  };
   const submitGroup = async () => {
     if (busy || !user) return;
     const joining = mode === 'join';
@@ -246,26 +310,67 @@ export default function OnboardingScreen({ onExit }: { onExit?: () => void }) {
     setError(null);
     setBusy(true);
     try {
+      if (joining) return await join(typed, name);
       const displayName = user.displayName ?? friendlyNameFromDisplayName(user.email ?? null, uid);
-      const res = joining
-        ? { ...(await joinGroupByCode({ uid, displayName, joinCode: typed })), joinCode: typed }
-        : await createGroup({ uid, displayName, name: typed });
-      if (joining) await clearPendingJoinCode().catch(() => {});
+      const res = await createGroup({ uid, displayName, name: typed });
       await setActiveGroupId(res.groupId).catch(() => {});
       enter({ groupId: res.groupId, joinCode: res.joinCode, name });
     } catch (e) {
-      const m = e instanceof Error ? e.message : '';
-      setError(joining ? (/not found/i.test(m) ? "We can't find that code. Check it with your friend." : "That didn't work. Check your connection and try again.") : "We couldn't make the group. Check your connection and try again.");
+      setError(joining ? joinError(e) : "We couldn't make the group. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
   };
-  const invite = () => {
-    if (!groupId || !inviteCode) return;
-    buzz.tap();
-    if (preview) return setNotSent(true);
-    void textInvite({ uid, groupId, groupName: inviteName, code: inviteCode }).then((ok) => { if (ok) buzz.done(); });
+  // Contacts opens by itself, and again after each text, until all five spots
+  // are taken or they close it. Leaving early is asked about once.
+  const target = useRef<() => { uid: string; groupId: string; groupName: string | undefined; code: string } | null>(() => null);
+  target.current = () => (groupId && inviteCode ? { uid, groupId, groupName: inviteName, code: inviteCode } : null);
+  const texting = useRef(false);
+  const [opensContacts, setOpensContacts] = useState(false);
+  const [leaving, setLeaving] = useState<'no' | 'asking' | 'asked'>('no');
+  const pickPeople = useCallback(async () => {
+    if (texting.current) return;
+    texting.current = true;
+    setLeaving((l) => (l === 'asking' ? 'asked' : l));
+    try {
+      if (!preview) return await textInvites(() => target.current());
+      if (!(await canPickContacts())) return setPicked((p) => [...p, '']);
+      for (let n = picked.length; n < INVITE_SEATS; n += 1) {
+        const name = await pickContactName();
+        if (name == null) return;
+        setPicked((p) => [...p, initialsOf(name)]);
+        await new Promise((r) => setTimeout(r, SHEET_GAP_MS));
+      }
+    } finally {
+      texting.current = false;
+    }
+  }, [picked.length, preview]);
+  const pickNow = useRef(pickPeople);
+  pickNow.current = pickPeople;
+  const opened = useRef(false);
+  useEffect(() => {
+    if (scene !== 'invite' || !d) return;
+    let live = true;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    void canPickContacts().then((can) => {
+      if (!live) return;
+      setOpensContacts(can);
+      if (!can || opened.current) return;
+      t = setTimeout(() => { opened.current = true; void pickNow.current(); }, 1400); // time to read the page first
+    });
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene, !!d]);
+  useEffect(() => { if (filled) buzz.done(); }, [filled]);
+  const leaveSeats = () => {
+    if (leaving !== 'no') return void next();
+    buzz.medium();
+    setLeaving('asking');
   };
+  useEffect(() => {
+    if (scene !== 'friend' && scene !== 'group') return;
+    void Clipboard.hasStringAsync().then(setCanPaste).catch(() => {});
+  }, [scene, mode]);
 
   // ── Lock ──
   const allGroups = [...new Set([...groups.map((g) => g.groupId), ...(joined ? [joined.groupId] : [])])];
@@ -348,11 +453,16 @@ export default function OnboardingScreen({ onExit }: { onExit?: () => void }) {
   const nq = { n: notifs, set: (n: typeof notifs) => put({ notifs: n }), scale };
   const askNote = mustAsk && !editing && SECTION[following()] !== 3 && SECTION[scene] === 3;
 
+  const typeCode = (t: string) => { setError(null); setCode(t.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6)); };
   let body: React.ReactNode = null;
   let cta = 'Next';
   let blocked = false;
   switch (scene) {
-    case 'hello': body = <HelloScene invitedTo={invitedTo} scale={scale} />; cta = 'Get started'; break;
+    case 'hello': body = <HelloScene invitedTo={invite?.name ?? null} scale={scale} />; cta = 'Get started'; break;
+    case 'friend':
+      if (invite) { body = <FriendScene invite={invite} />; break; }
+      body = <EntryScene title="What's the code?" sub="It's in the message your friend sent you." error={error} value={code} onChangeText={typeCode} autoCapitalize="characters" placeholder="ABC123" accessibilityLabel="Join code" editable={!busy} onPaste={canPaste && !code ? () => void paste() : undefined} />;
+      break;
     case 'intent': body = <IntentScene value={d.intent} onPick={pickIntent} />; blocked = !d.intent; cta = d.intent ? 'Next' : 'Pick one'; break;
     case 'ranks': body = <RanksScene width={Math.min(260, Math.round(height * 0.31), inner)} />; cta = 'Set my goals'; break;
     case 'workouts': body = <WorkoutsScene {...q} />; cta = goals.workouts ? `Set ${goals.days} a week` : 'Next'; break;
@@ -386,15 +496,20 @@ export default function OnboardingScreen({ onExit }: { onExit?: () => void }) {
       break;
     case 'group':
       if (mode === 'join') {
-        body = <EntryScene title={found ? `Join ${found.name}` : "What's the code?"} sub={found ? 'One tap and you\'re in.' : 'Six characters, from the friend who invited you.'} error={error} value={code} onChangeText={(t) => { setError(null); setCode(t.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 6)); }} autoCapitalize="characters" placeholder="ABC123" accessibilityLabel="Join code" editable={!busy} />;
+        body = <EntryScene title={found ? `Join ${found.name}` : "What's the code?"} sub={found ? 'One tap and you\'re in.' : 'Six characters, from the friend who invited you.'} error={error} value={code} onChangeText={typeCode} onPaste={canPaste && !code ? () => void paste() : undefined} autoCapitalize="characters" placeholder="ABC123" accessibilityLabel="Join code" editable={!busy} />;
       } else if (mode === 'create') {
         body = <EntryScene title="Name your group" sub="You can change it later." error={error} value={groupName} onChangeText={(t) => { setError(null); setGroupName(t.slice(0, 30)); }} autoCapitalize="words" placeholder="Iron Circle" accessibilityLabel="Group name" editable={!busy} />;
       } else body = <WhyGroupScene />;
       break;
     case 'invite':
       body = (
-        <InviteScene title="Bring your people" filled={invites.filled} groupName={inviteName}>
-          <InviteSeats uid={uid} groupId={groupId ?? ''} groupName={inviteName} code={inviteCode} filled={invites.filled} joined={invites.joined} onEmpty={invite} />
+        <InviteScene
+          title={leaving === 'asking' ? `Leave ${INVITE_SEATS - filled} ${INVITE_SEATS - filled === 1 ? 'spot' : 'spots'} empty?` : 'Bring your five'}
+          sub={leaving === 'asking' ? "Think of who you'd want checking on you. It takes a minute." : undefined}
+          filled={filled}
+          groupName={inviteName}
+        >
+          <InviteSeats uid={uid} groupId={groupId ?? ''} groupName={inviteName} code={inviteCode} filled={filled} joined={invites.joined} names={preview ? picked : undefined} onEmpty={() => { buzz.tap(); void pickPeople(); }} />
         </InviteScene>
       );
       break;
@@ -466,10 +581,24 @@ export default function OnboardingScreen({ onExit }: { onExit?: () => void }) {
               <PrimaryButton onPress={() => { buzz.tap(); setMode('create'); }}>Start a group</PrimaryButton>
               <PrimaryButton secondary mode="outlined" textColor={colors.textPrimary} onPress={() => { buzz.tap(); setMode('join'); }}>I have a code</PrimaryButton>
             </>
-          ) : scene === 'invite' && invites.filled < INVITE_SEATS ? (
+          ) : scene === 'hello' && open ? (
             <>
-              <PrimaryButton onPress={invite} disabled={notSent}>{notSent ? 'Preview: nothing sent' : invites.filled ? 'Text another friend' : 'Text a friend'}</PrimaryButton>
-              <PrimaryButton secondary mode="outlined" textColor={colors.textPrimary} onPress={() => void next()}>{invites.filled ? 'Next' : 'Not now'}</PrimaryButton>
+              <PrimaryButton onPress={() => void next()}>{cta}</PrimaryButton>
+              <PrimaryButton secondary mode="outlined" textColor={colors.textPrimary} onPress={() => { buzz.tap(); go('friend'); }}>A friend invited me</PrimaryButton>
+            </>
+          ) : scene === 'friend' && invite ? (
+            <>
+              <PrimaryButton onPress={() => answerInvite(true)}>{"I'm in"}</PrimaryButton>
+              <PrimaryButton secondary mode="outlined" textColor={colors.textPrimary} onPress={() => answerInvite(false)}>Not this group</PrimaryButton>
+            </>
+          ) : scene === 'friend' ? (
+            <PrimaryButton onPress={() => void lookUp()} loading={busy} disabled={busy || code.length !== 6}>Find my group</PrimaryButton>
+          ) : scene === 'invite' && filled < INVITE_SEATS ? (
+            <>
+              <PrimaryButton onPress={() => { buzz.tap(); void pickPeople(); }}>{opensContacts ? (filled ? `Pick friend ${filled + 1} of ${INVITE_SEATS}` : 'Open my contacts') : filled ? `Text friend ${filled + 1} of ${INVITE_SEATS}` : 'Text a friend'}</PrimaryButton>
+              <Pressable onPress={leaveSeats} disabled={busy} hitSlop={8} style={styles.quiet} accessibilityRole="button">
+                <AppText variant="rowTitle" color="secondary">{leaving === 'asking' ? 'Leave them empty' : "I'll do it later"}</AppText>
+              </Pressable>
             </>
           ) : scene === 'first' ? (
             <>
@@ -491,4 +620,5 @@ const styles = StyleSheet.create({
   stage: { paddingTop: spacing.lg, paddingBottom: spacing.md, flexGrow: 1 },
   foot: { paddingTop: spacing.md, gap: 10 },
   note: { textAlign: 'center' },
+  quiet: { height: 48, alignItems: 'center', justifyContent: 'center' },
 });

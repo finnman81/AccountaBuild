@@ -62,13 +62,13 @@ export function fourWeeksFrom(today: string): FourWeeks {
 }
 
 export type OnboardingScene =
-  | 'hello' | 'intent' | 'ranks' | 'workouts' | 'rule' | 'calories' | 'weight' | 'target'
+  | 'hello' | 'friend' | 'intent' | 'ranks' | 'workouts' | 'rule' | 'calories' | 'weight' | 'target'
   | 'group' | 'invite' | 'frequency' | 'when' | 'voice' | 'promise' | 'lock' | 'first';
 
 /** Saved as onboarding.lastStep, so the funnel shows where people stop. */
 export const STEP: Record<OnboardingScene, number> = {
-  hello: 1, intent: 2, ranks: 3, workouts: 4, rule: 5, calories: 6, weight: 7, target: 8,
-  group: 9, invite: 10, frequency: 11, when: 12, voice: 13, promise: 14, lock: 15, first: 16,
+  hello: 1, friend: 2, intent: 3, ranks: 4, workouts: 5, rule: 6, calories: 7, weight: 8, target: 9,
+  group: 10, invite: 11, frequency: 12, when: 13, voice: 14, promise: 15, lock: 16, first: 17,
 };
 
 export function onboardingScenes(p: {
@@ -78,13 +78,19 @@ export function onboardingScenes(p: {
   hadGroup: boolean;
   /** In one now, so there is something to invite people to. */
   inGroup: boolean;
+  /** Someone's invite is on the table. */
+  invited?: boolean;
+  /** They said yes to it: they join when their goals are saved, so no group question. */
+  coming?: boolean;
 }): OnboardingScene[] {
   return [
-    'hello', 'intent', 'ranks', 'workouts',
+    'hello',
+    ...(p.invited && !p.hadGroup ? (['friend'] as const) : []),
+    'intent', 'ranks', 'workouts',
     ...(p.goals.workouts ? (['rule'] as const) : []),
     'calories', 'weight',
     ...(p.goals.weight ? (['target'] as const) : []),
-    ...(p.hadGroup ? [] : (['group'] as const)),
+    ...(p.hadGroup || p.coming ? [] : (['group'] as const)),
     ...(p.inGroup ? (['invite'] as const) : []),
     'frequency',
     ...(p.level === 'standard' ? (['when'] as const) : []),

@@ -19,5 +19,12 @@ export function initialsOf(name: string | null | undefined): string {
   return [parts[0], parts.length > 1 ? parts[parts.length - 1] : ''].map((p) => (p ? Array.from(p)[0]! : '')).join('').toUpperCase();
 }
 
+/** The join code in something pasted: the link, the whole invite message, or the code alone. */
+export function codeFromPaste(text: string | null | undefined): string | null {
+  const t = (text ?? '').trim();
+  const m = /join\/([A-Za-z0-9]{6})(?![A-Za-z0-9])/.exec(t) ?? /code:?\s+([A-Za-z0-9]{6})(?![A-Za-z0-9])/i.exec(t) ?? /^([A-Za-z0-9]{6})$/.exec(t);
+  return m ? m[1]!.toUpperCase() : null;
+}
+
 /** Opens the texting app with the invite written. The member picks who it goes to there. */
 export const smsLink = (os: string, body: string) => `sms:${os === 'ios' ? '&' : '?'}body=${encodeURIComponent(body)}`;

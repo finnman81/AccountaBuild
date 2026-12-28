@@ -31,10 +31,10 @@ export function useInviteSeats(uid: string | null | undefined, groupId: string |
   return { filled, joined: joined.slice(0, INVITE_SEATS) };
 }
 
-type Props = { uid: string; groupId: string; groupName: string | null | undefined; code: string; filled: number; joined: string[]; /** Instead of texting. */ onEmpty?: () => void };
+type Props = { uid: string; groupId: string; groupName: string | null | undefined; code: string; filled: number; joined: string[]; /** Instead of texting. */ onEmpty?: () => void; /** Instead of the ones kept on this phone. */ names?: string[] };
 
 /** Five seats: a face for each person who joined, a tick for each invite out, a plus for the rest. */
-export default function InviteSeats({ uid, groupId, groupName, code, filled, joined, onEmpty }: Props) {
+export default function InviteSeats({ uid, groupId, groupName, code, filled, joined, onEmpty, names }: Props) {
   const [people, setPeople] = useState<Record<string, PublicUser>>({});
   const joinedKey = joined.join(',');
   const [initials, setInitials] = useState<string[]>([]);
@@ -69,8 +69,8 @@ export default function InviteSeats({ uid, groupId, groupName, code, filled, joi
           if (i < filled) {
             return (
               <View key={i} style={[styles.seat, styles.sent]} accessibilityLabel="Invite sent">
-                {initials[i] ? (
-                  <AppText variant="rowTitle" color="success">{initials[i]}</AppText>
+                {(names ?? initials)[i] ? (
+                  <AppText variant="rowTitle" color="success">{(names ?? initials)[i]}</AppText>
                 ) : (
                   <Icon source="check" size={20} color={colors.success} />
                 )}

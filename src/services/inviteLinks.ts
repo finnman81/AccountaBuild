@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getApp } from 'firebase/app';
 import { doc, getDoc } from 'firebase/firestore';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 
 import { db } from '../firebase/firebase';
 
@@ -89,4 +91,22 @@ export async function fetchJoinPreview(joinCode: string): Promise<JoinPreview | 
   } catch {
     return null;
   }
+}
+
+/** A group someone was asked into. `by` and the faces are missing if the server couldn't say. */
+export type Invite = { code: string; name: string; by: string | null; count: number; faces: Array<{ name: string; photoURL: string | null }> };
+
+/** Who sent this code and to which group (functions/invite-codes.js). Falls back to the group's name alone. */
+export async function fetchInvite(joinCode: string): Promise<Invite | null> {
+  const code = joinCode.trim().toUpperCase();
+  const plain = fetchJoinPreview(code);
+  try {
+    const ask = httpsCallable<{ code: string }, { invite: Omit<Invite, 'code'> | null }>(getFunctions(getApp()), 'invitePreview', { timeout: 5000 });
+    const { invite } = (await ask({ code })).data;
+    if (invite) return { code, name: invite.name, by: invite.by, count: invite.count, faces: invite.faces };
+  } catch {
+    // Offline, or slow: the name is enough to go on.
+  }
+  const p = await plain;
+  return p ? { code, name: p.name, by: null, count: 0, faces: [] } : null;
 }

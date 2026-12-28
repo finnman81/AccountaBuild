@@ -8,13 +8,13 @@ import { Big, Pop, Rise, useCompact } from './parts';
 import { Title } from './QuestionScenes';
 
 /** Five spots to fill. `children` is the row of seats. */
-export default function InviteScene({ title, filled, groupName, children }: { title: string; filled: number; groupName: string | null | undefined; children: React.ReactNode }) {
+export default function InviteScene({ title, sub = "It's harder to quit when someone would notice.", filled, groupName, children }: { title: string; sub?: string; filled: number; groupName: string | null | undefined; children: React.ReactNode }) {
   const compact = useCompact();
   const scale = Math.max(0.68, Math.min(1, useWindowDimensions().height / 844));
   const spots = INVITE_SEATS - filled;
   return (
     <>
-      <Title sub="It's harder to quit when someone would notice.">{title}</Title>
+      <Title sub={sub}>{title}</Title>
       <Rise i={1} style={[styles.spots, compact && { marginTop: spacing.xs }]}>
         <Pop k={spots}><Big size={Math.round((compact ? 112 : 148) * scale)}>{spots}</Big></Pop>
         <View style={{ flex: 1, marginBottom: 16 * scale }}>

@@ -1,4 +1,4 @@
-import { initialsOf, smsLink, textAddress } from '../../src/viewmodels/textInvite';
+import { codeFromPaste, initialsOf, smsLink, textAddress } from '../../src/viewmodels/textInvite';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { freezePool, rewardInvite } = require('../../functions/invite-reward');
@@ -55,5 +55,17 @@ describe('text an invite', () => {
     expect(smsLink('ios', 'Join & go')).toBe('sms:&body=Join%20%26%20go');
     expect(smsLink('android', 'x')).toBe('sms:?body=x');
     expect([initialsOf('Sam Lee Park'), initialsOf('Sam'), initialsOf(null)]).toEqual(['SP', 'S', '']);
+  });
+});
+
+describe('codeFromPaste', () => {
+  it('finds the code in a link, the whole message, or alone', () => {
+    expect(codeFromPaste('https://app.munitor.ai/join/abc123')).toBe('ABC123');
+    expect(codeFromPaste('Join "Barcode: zebras" on AccountaBuild. Weekly goals.\nhttps://app.munitor.ai/join/ABC123\nCode: ABC123')).toBe('ABC123');
+    expect(codeFromPaste('Code: K7M2QX')).toBe('K7M2QX');
+    expect(codeFromPaste(' k7m2qx ')).toBe('K7M2QX');
+  });
+  it('ignores anything else', () => {
+    for (const t of [null, '', 'hello there', 'https://app.munitor.ai/join/ABC1234', '1234567']) expect(codeFromPaste(t)).toBeNull();
   });
 });

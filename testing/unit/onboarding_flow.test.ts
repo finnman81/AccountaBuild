@@ -36,8 +36,15 @@ describe('which steps', () => {
     const joined = onboardingScenes({ ...base, hadGroup: true, inGroup: true });
     expect([joined.includes('group'), joined.includes('invite')]).toEqual([false, true]);
   });
+  it('puts a friend\'s group first, and drops the group question once they said yes', () => {
+    const s = onboardingScenes({ ...base, invited: true, coming: true });
+    expect(s.slice(0, 3)).toEqual(['hello', 'friend', 'intent']);
+    expect(s).not.toContain('group');
+    expect(onboardingScenes({ ...base, invited: true })).toContain('group');
+    expect(onboardingScenes({ ...base, invited: true, hadGroup: true })).not.toContain('friend');
+  });
   it('numbers them in order for the funnel', () => {
-    const all = onboardingScenes({ goals: { workouts: true, weight: true }, level: 'standard', hadGroup: false, inGroup: true });
-    expect(all.map((s) => STEP[s])).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
+    const all = onboardingScenes({ goals: { workouts: true, weight: true }, level: 'standard', hadGroup: false, inGroup: true, invited: true });
+    expect(all.map((s) => STEP[s])).toEqual(Array.from({ length: 17 }, (_, i) => i + 1));
   });
 });
