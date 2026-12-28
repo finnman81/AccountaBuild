@@ -508,6 +508,8 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
       <FpExplainerSheet visible={fpExplainer} onClose={() => setFpExplainer(false)} />
       <FullDisplay ready={homeFresh} />
       <View style={{ height: 14 }} />
+      {/* "Your 2026" leads the screen for the two weeks it is open. */}
+      <YearRecapCard uid={myUid} />
       {/* Standing strip: rank is the headline, the bar shows the gap to the
           next division, the streak gets its own line. Flat tier, no card.
           Tap the rank block for the FP explainer. */}
@@ -582,7 +584,6 @@ export default function TodayScreen({ onOpenLog, onViewLeaderboard, onOpenMember
           answer, so it goes ahead of the setup and growth cards. */}
       <GoalReachedCard />
       <GoalDeadlineCard />
-      <YearRecapCard uid={myUid} />
       {/* Everything below that asks for something shares one slot, so Today
           never stacks asks. January Lockdown stays mounted across the join so
           its lock can finish closing after the write lands. */}

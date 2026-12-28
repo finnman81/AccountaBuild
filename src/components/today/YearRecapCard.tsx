@@ -11,11 +11,25 @@ import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
 import { todayYYYYMMDD } from '../../utils/dates';
 
+const WINDOW_KEY = 'yearRecapWindow';
+
 /** The way into "Your 2026" while its window is open. */
 export default function YearRecapCard({ uid }: { uid: string }) {
   const [win, setWin] = useState<YearRecapWindow | null>(null);
   const [hidden, setHidden] = useState<boolean | null>(null);
-  useEffect(() => subscribeYearRecapWindow(setWin), []);
+  // The card leads Today, so a late mount shoves the whole screen down. Start
+  // from the last window this device saw; the live one replaces it.
+  useEffect(() => {
+    let live = false;
+    AsyncStorage.getItem(WINDOW_KEY)
+      .then((v) => { if (!live && v) setWin(JSON.parse(v)); })
+      .catch(() => {});
+    return subscribeYearRecapWindow((w) => {
+      live = true;
+      setWin(w);
+      void (w ? AsyncStorage.setItem(WINDOW_KEY, JSON.stringify(w)) : AsyncStorage.removeItem(WINDOW_KEY)).catch(() => {});
+    });
+  }, []);
   const key = win ? `yearRecapHidden:${win.year}:${uid}` : null;
   useEffect(() => {
     if (!key) return;
