@@ -15,7 +15,7 @@ import { typography } from '../../theme/typography';
 import { NEW_YEAR } from '../../viewmodels/newYear';
 import { Big, buzz, MARK_OFF } from './parts';
 
-const HOLD_MS = WIND_SECONDS * 1000; // the winding sound has one tick per mark over this time
+const HOLD_MS = WIND_SECONDS * 1000; // the sound has one tick per mark over this time, then the bell
 const N = NEW_YEAR.days;
 const ANGLES = Array.from({ length: N }, (_, i) => markAngle(i, N));
 // The ticks firm up a step each week.
@@ -91,7 +91,6 @@ export function useLockHold(onLocked: () => void) {
     if (done.current) return;
     done.current = true;
     setLocked(true);
-    sounds.current?.shut();
     buzz.heavy();
     setTimeout(buzz.done, 90);
     // Past 1 is the thud: the dial gives a little, then settles.
@@ -103,7 +102,7 @@ export function useLockHold(onLocked: () => void) {
     if (done.current) return;
     down.current = true;
     buzz.tap();
-    sounds.current?.wind(p.value);
+    sounds.current?.play(p.value);
     p.value = withTiming(1, { duration: Math.max(1, (1 - p.value) * HOLD_MS), easing: Easing.linear }, (ok) => { if (ok) runOnJS(finish)(); });
   }, [finish, p]);
   const release = useCallback(() => {
@@ -114,7 +113,7 @@ export function useLockHold(onLocked: () => void) {
     p.value = withTiming(0, { duration: p.value * 350 });
   }, [p]);
   /** For screen readers, where holding is not a thing. */
-  const lockNow = useCallback(() => { p.value = 1; finish(); }, [finish, p]);
+  const lockNow = useCallback(() => { sounds.current?.play(1); p.value = 1; finish(); }, [finish, p]);
   /** The save failed: open up again. */
   const reopen = useCallback(() => {
     done.current = false;

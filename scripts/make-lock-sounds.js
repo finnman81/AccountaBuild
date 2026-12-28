@@ -1,8 +1,8 @@
 /**
- * Makes the two sounds of the January lock (assets/sounds):
- *   lock-wind.wav   28 metal ticks over 1.3 s, rising: one per mark on the dial
- *   lock-shut.wav   the padlock closing, then a bell. The bell carries it: phone
- *                   speakers can't play the low thud.
+ * Makes the sound of the January lock (assets/sounds/lock.wav): 28 metal ticks
+ * over 1.3 s, one per mark on the dial, then the padlock closing on a bell. The
+ * bell carries it: phone speakers can't play the low thud.
+ * One file on purpose, see src/services/lockSounds.ts.
  * The tick times match HOLD_MS and the mark count in src/components/newyear/LockDial.tsx.
  *   node scripts/make-lock-sounds.js
  */
@@ -44,10 +44,15 @@ function click(out, at, ms, hz, q, vol) {
   }
 }
 
-function save(name, out, peak) {
+/** Scale so the loudest point sits at `peak`. */
+function level(out, peak) {
   const max = out.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+  return out.map((v) => (v / max) * peak);
+}
+
+function save(name, out) {
   const data = Buffer.alloc(out.length * 2);
-  out.forEach((v, i) => data.writeInt16LE(Math.round((v / max) * peak * 32767), i * 2));
+  out.forEach((v, i) => data.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), i * 2));
   const head = Buffer.alloc(44);
   head.write('RIFF', 0); head.writeUInt32LE(36 + data.length, 4); head.write('WAVEfmt ', 8);
   head.writeUInt32LE(16, 16); head.writeUInt16LE(1, 20); head.writeUInt16LE(1, 22);
@@ -64,7 +69,6 @@ for (let k = 1; k <= MARKS; k++) {
   click(wind, at, 18, 2600 + k * 50, 1.2, 1);
   tone(wind, at, 22, 1500 + k * 28, 1500 + k * 28, 0.12);
 }
-save('lock-wind.wav', wind, 0.45);
 
 const shut = buffer(1.7);
 click(shut, 0, 60, 1500, 1.2, 1.6);
@@ -75,4 +79,9 @@ tone(shut, 0.085, 150, 320, 150, 0.3);
 for (const [ratio, ms, vol] of [[1, 1550, 0.62], [2.003, 1000, 0.3], [2.76, 620, 0.2], [5.4, 260, 0.1]]) {
   tone(shut, 0.11, ms, 1174.7 * ratio, 1174.7 * ratio, vol);
 }
-save('lock-shut.wav', shut, 0.6);
+
+const out = buffer(HOLD + 1.7);
+level(wind, 0.45).forEach((v, i) => { out[i] += v; });
+const start = Math.round(HOLD * RATE);
+level(shut, 0.6).forEach((v, i) => { if (start + i < out.length) out[start + i] += v; });
+save('lock.wav', out);
