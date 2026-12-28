@@ -299,11 +299,11 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
           ...(goals.weight ? [{ name: 'Weigh-ins', value: `${goals.weighIns} a week`, onPress: edit('weight') }] : []),
           { name: 'Reminders', value: l === 'standard' ? clockShort(notifs.settings.reminderTime) : l === 'quiet' ? 'Quiet' : l === 'allin' ? 'All in' : 'Your mix', onPress: edit('frequency') },
         ];
-        body = <LockScene hold={hold} terms={terms} size={dial} sub={full && goalsChanged(was, goals) ? 'Four weeks of the goals you just set.' : 'Four weeks of the goals you picked.'} />;
+        body = <LockScene hold={hold} tier={data?.start?.tier} terms={terms} size={dial} sub={full && goalsChanged(was, goals) ? 'Four weeks of the goals you just set.' : 'Four weeks of the goals you picked.'} />;
         break;
       }
       case 'done':
-        body = <DoneScene seats={seats} inLockdown={inLockdown} me={me} size={dial} />;
+        body = <DoneScene tier={data?.start?.tier} seats={seats} inLockdown={inLockdown} me={me} size={dial} />;
         break;
     }
   }
@@ -327,7 +327,7 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
       {data?.finish && data.start ? (
         <>
           <Wash tier={data.finish.tier} on={scene === 'season' && drop && !turned} />
-          <Wash tier={data.start.tier} on={scene === 'season' && (!drop || turned)} />
+          <Wash tier={data.start.tier} on={(scene === 'season' && (!drop || turned)) || (scene === 'lock' && hold.locked) || scene === 'done'} />
         </>
       ) : null}
       <View style={styles.top}>

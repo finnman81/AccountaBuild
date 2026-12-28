@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from 'expo';
 
 /**
  * The sound of the January lock: a tick per mark as the dial winds, then the
- * padlock closing. Null on builds without the audio module (it ships with the
+ * padlock closing on a bell. Null on builds without the audio module (it ships with the
  * next build), where the haptics carry the moment alone.
  *
  * Don't import expo-audio at the top of a file: it throws at load on those
@@ -31,7 +31,7 @@ export function loadLockSounds(): LockSounds | null {
     return {
       wind: (from) => safe(() => { void wind.seekTo(from * WIND_SECONDS).catch(() => {}); wind.play(); }),
       hush: () => safe(() => wind.pause()),
-      shut: () => safe(() => { wind.pause(); shut.play(); }),
+      shut: () => safe(() => { wind.pause(); void shut.seekTo(0).catch(() => {}); shut.play(); }),
       release: () => safe(() => { wind.remove(); shut.remove(); }),
     };
   } catch {

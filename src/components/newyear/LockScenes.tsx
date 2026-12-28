@@ -8,6 +8,7 @@ import Avatar from '../ui/Avatar';
 import PressableScale from '../ui/PressableScale';
 import type { Seat } from '../../hooks/useJanuarySeats';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import type { Tier } from '../../mmr/types';
 import { colors } from '../../theme';
 import { NEW_YEAR } from '../../viewmodels/newYear';
 import { LockDial, type useLockHold } from './LockDial';
@@ -16,11 +17,11 @@ import { Title } from './QuestionScenes';
 
 export type Term = { name: string; value: string; onPress?: () => void };
 
-export function LockScene({ hold, terms, size, sub }: { hold: ReturnType<typeof useLockHold>; terms: Term[]; size: number; sub: string }) {
+export function LockScene({ hold, terms, size, sub, tier }: { hold: ReturnType<typeof useLockHold>; terms: Term[]; size: number; sub: string; tier?: Tier | null }) {
   return (
     <>
-      <Title sub={sub}>Lock in January</Title>
-      <Rise i={1} style={{ marginTop: 20 }}><LockDial p={hold.p} shut={hold.shut} lit={hold.lit} size={size} /></Rise>
+      <Title onWash={!!tier && hold.locked} sub={sub}>Lock in January</Title>
+      <Rise i={1} style={{ marginTop: 20 }}><LockDial p={hold.p} shut={hold.shut} lit={hold.lit} size={size} tier={tier} locked={hold.locked} /></Rise>
       <Rise i={2} style={styles.terms}>
         {terms.map((t) => (
           <PressableScale key={t.name} style={styles.term} disabled={!t.onPress || hold.locked} onPress={t.onPress} accessibilityRole={t.onPress ? 'button' : undefined}>
@@ -44,7 +45,7 @@ function MySeat({ children }: { children: React.ReactNode }) {
 
 const SHOWN = 15; // three rows; a big group is still counted in full above
 
-export function DoneScene({ seats, inLockdown, me, size }: { seats: Seat[]; inLockdown: boolean; me: { name: string; photoURL: string | null }; size: number }) {
+export function DoneScene({ seats, inLockdown, me, size, tier }: { seats: Seat[]; inLockdown: boolean; me: { name: string; photoURL: string | null }; size: number; tier?: Tier | null }) {
   const [counted, setCounted] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => { setCounted(true); buzz.medium(); }, 700);
@@ -54,8 +55,8 @@ export function DoneScene({ seats, inLockdown, me, size }: { seats: Seat[]; inLo
   if (!seats.length) {
     return (
       <>
-        <Title sub="Four weeks of your goals.">You're locked in</Title>
-        <Rise i={1} style={{ marginTop: 40 }}><LockDial p={full} shut={full} lit={NEW_YEAR.days} size={size} /></Rise>
+        <Title onWash={!!tier} sub="Four weeks of your goals.">You're locked in</Title>
+        <Rise i={1} style={{ marginTop: 40 }}><LockDial p={full} shut={full} lit={NEW_YEAR.days} size={size} tier={tier} locked /></Rise>
       </>
     );
   }
@@ -67,10 +68,10 @@ export function DoneScene({ seats, inLockdown, me, size }: { seats: Seat[]; inLo
   ].slice(0, Math.max(SHOWN, others + 1));
   return (
     <>
-      <Title sub={inLockdown ? 'January Lockdown is on. Four weeks, together.' : 'Four weeks, together.'}>You're locked in</Title>
+      <Title onWash={!!tier} sub={inLockdown ? 'January Lockdown is on. Four weeks, together.' : 'Four weeks, together.'}>You're locked in</Title>
       <Rise i={1} style={styles.count}>
         <Pop k={counted ? 1 : 0}><Big size={120}>{others + (counted ? 1 : 0)}</Big></Pop>
-        <Big size={30} style={{ color: colors.textSecondary, marginBottom: 18 }}>{`of ${seats.length + 1} in your group`}</Big>
+        <Big size={30} style={{ color: tier ? colors.onWash : colors.textSecondary, marginBottom: 18 }}>{`of ${seats.length + 1} in your group`}</Big>
       </Rise>
       <Rise i={2} style={styles.seats}>
         {row.map((s) => {

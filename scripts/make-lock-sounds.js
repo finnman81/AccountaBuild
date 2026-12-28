@@ -1,7 +1,8 @@
 /**
  * Makes the two sounds of the January lock (assets/sounds):
  *   lock-wind.wav   28 metal ticks over 1.3 s, rising: one per mark on the dial
- *   lock-shut.wav   the padlock closing
+ *   lock-shut.wav   the padlock closing, then a bell. The bell carries it: phone
+ *                   speakers can't play the low thud.
  * The tick times match HOLD_MS and the mark count in src/components/newyear/LockDial.tsx.
  *   node scripts/make-lock-sounds.js
  */
@@ -65,9 +66,13 @@ for (let k = 1; k <= MARKS; k++) {
 }
 save('lock-wind.wav', wind, 0.45);
 
-const shut = buffer(0.4);
+const shut = buffer(1.7);
 click(shut, 0, 60, 1500, 1.2, 1.6);
 tone(shut, 0, 260, 170, 58, 0.9);
 click(shut, 0.085, 45, 2400, 1.2, 1.2);
 tone(shut, 0.085, 150, 320, 150, 0.3);
-save('lock-shut.wav', shut, 0.8);
+// [times the note, ms, level]: the uneven upper partials are what make it a bell.
+for (const [ratio, ms, vol] of [[1, 1550, 0.62], [2.003, 1000, 0.3], [2.76, 620, 0.2], [5.4, 260, 0.1]]) {
+  tone(shut, 0.11, ms, 1174.7 * ratio, 1174.7 * ratio, vol);
+}
+save('lock-shut.wav', shut, 0.6);

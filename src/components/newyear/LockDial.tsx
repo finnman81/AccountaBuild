@@ -9,7 +9,8 @@ import Text from '../ui/Text';
 import { markAngle } from '../challenge/dialGeometry';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { loadLockSounds, WIND_SECONDS, type LockSounds } from '../../services/lockSounds';
-import { colors, radius } from '../../theme';
+import type { Tier } from '../../mmr/types';
+import { colors, radius, tierColors } from '../../theme';
 import { typography } from '../../theme/typography';
 import { NEW_YEAR } from '../../viewmodels/newYear';
 import { Big, buzz, MARK_OFF } from './parts';
@@ -20,18 +21,23 @@ const ANGLES = Array.from({ length: N }, (_, i) => markAngle(i, N));
 // The ticks firm up a step each week.
 const WEEKS = [Haptics.ImpactFeedbackStyle.Soft, Haptics.ImpactFeedbackStyle.Light, Haptics.ImpactFeedbackStyle.Medium, Haptics.ImpactFeedbackStyle.Rigid];
 
-const Marks = React.memo(function Marks({ lit, size }: { lit: number; size: number }) {
+const Marks = React.memo(function Marks({ lit, size, tint }: { lit: number; size: number; tint: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 300 300">
       {ANGLES.map((a, i) => (
-        <Rect key={i} x={146} y={8} width={8} height={30} rx={2.5} fill={i < lit ? colors.primary : MARK_OFF} transform={`rotate(${a.toFixed(2)} 150 150)`} />
+        <Rect key={i} x={146} y={8} width={8} height={30} rx={2.5} fill={i < lit ? tint : MARK_OFF} transform={`rotate(${a.toFixed(2)} 150 150)`} />
       ))}
     </Svg>
   );
 });
 
-/** 28 marks that light one by one while `p` winds from 0 to 1, with a padlock that closes at the end. */
-export function LockDial({ p, shut, lit, size }: { p: SharedValue<number>; shut: SharedValue<number>; lit: number; size: number }) {
+/**
+ * 28 marks that light one by one while `p` winds from 0 to 1, with a padlock that closes
+ * at the end. The marks light in the member's rank color; the padlock takes it once shut.
+ */
+export function LockDial({ p, shut, lit, size, tier, locked }: { p: SharedValue<number>; shut: SharedValue<number>; lit: number; size: number; tier?: Tier | null; locked: boolean }) {
+  const tint = tier ? tierColors[tier].start : colors.primary;
+  const metal = locked ? tint : colors.primary;
   const reduce = useReduceMotion();
   const ring = useAnimatedStyle(() => ({ transform: [{ rotate: `${reduce ? 0 : -250 * p.value * p.value * (3 - 2 * p.value)}deg` }] }));
   const number = useAnimatedStyle(() => { const v = Math.min(1, p.value * 12); return { opacity: 1 - v, transform: [{ scale: 1 - 0.15 * v }] }; });
@@ -41,18 +47,18 @@ export function LockDial({ p, shut, lit, size }: { p: SharedValue<number>; shut:
   const thud = useAnimatedStyle(() => ({ transform: [{ scale: shut.value > 1 ? 1 - (shut.value - 1) * 0.35 : 1 }] }));
   return (
     <Animated.View style={[{ width: size, height: size, alignSelf: 'center' }, thud]}>
-      <Animated.View style={ring}><Marks lit={lit} size={size} /></Animated.View>
+      <Animated.View style={ring}><Marks lit={lit} size={size} tint={tint} /></Animated.View>
       <Animated.View style={[styles.mid, number]}>
         <Big size={size * 0.32}>{NEW_YEAR.weeks}</Big>
         <AppText variant="body" color="secondary">{NEW_YEAR.weeksLabel}</AppText>
       </Animated.View>
       <Animated.View style={[styles.mid, lock]} pointerEvents="none">
         <Animated.View style={shackle}>
-          <Svg width={w} height={w * 0.62} viewBox="0 0 76 47"><Path d="M18 47V28a20 20 0 0 1 40 0v19" fill="none" stroke={colors.primary} strokeWidth={9} /></Svg>
+          <Svg width={w} height={w * 0.62} viewBox="0 0 76 47"><Path d="M18 47V28a20 20 0 0 1 40 0v19" fill="none" stroke={metal} strokeWidth={9} /></Svg>
         </Animated.View>
         <View style={{ marginTop: -w * 0.06 }}>
           <Svg width={w} height={w * 0.66} viewBox="0 0 76 50">
-            <Rect x={6} width={64} height={48} rx={9} fill={colors.primary} />
+            <Rect x={6} width={64} height={48} rx={9} fill={metal} />
             <Rect x={34} y={16} width={8} height={17} rx={4} fill={colors.onPrimary} />
           </Svg>
         </View>
