@@ -1,7 +1,7 @@
 import { bandForMMR } from '../../src/mmr/ranks';
 import { isoWeekIdInTz, seasonIdFromDate } from '../../src/mmr/time';
 import {
-  averageTrainingDays, clockShort, goalsChanged, hoursLabel, promiseParts, spreadDays, NEW_YEAR, newYearOpen, newYearVersion, rankAfterReset, suggestedDays, usualLogHour,
+  averageTrainingDays, clockShort, goalsChanged, hoursLabel, promiseGoal, spreadDays, NEW_YEAR, newYearOpen, newYearVersion, rankAfterReset, suggestedDays, usualLogHour,
 } from '../../src/viewmodels/newYear';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -94,10 +94,14 @@ describe('what locking in means', () => {
   it('lights only the goal days', () => {
     for (let n = 1; n <= 7; n += 1) expect(spreadDays(n).filter(Boolean)).toHaveLength(n);
   });
-  it('is drawn around the workout goal, with the rest in words', () => {
-    expect(promiseParts(base)).toEqual({ main: { days: 3, label: '3 workouts a week' }, rest: [] });
-    expect(promiseParts({ ...base, calories: true }).rest).toEqual(['5 calorie days a week']);
-    expect(promiseParts({ ...base, days: 1, calories: true, weight: true })).toEqual({ main: { days: 1, label: '1 workout a week' }, rest: ['5 calorie days', '1 weigh-in'] });
-    expect(promiseParts({ ...base, workouts: false, calories: true }).main).toEqual({ days: 5, label: '5 calorie days a week' });
+  it('is drawn around the workout goal first', () => {
+    expect(promiseGoal(base)).toEqual({ days: 3, label: '3 workouts a week' });
+    expect(promiseGoal({ ...base, days: 1, calories: true })).toEqual({ days: 1, label: '1 workout a week' });
+    expect(promiseGoal({ ...base, workouts: false, calories: true })).toEqual({ days: 5, label: '5 calorie days a week' });
+    expect(promiseGoal({ ...base, workouts: false, weight: true })).toEqual({ days: 1, label: '1 weigh-in a week' });
+  });
+  it('pays what the slide says after four full weeks, on the server too', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    expect(require('../../functions/mmr-core').streakMultiplier(4)).toBeCloseTo(1.15, 6);
   });
 });

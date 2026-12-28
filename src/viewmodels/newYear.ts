@@ -117,16 +117,12 @@ export function goalsChanged(a: NewYearAnswers, b: NewYearAnswers): boolean {
   return PARTS.some(([on, nums]) => a[on] !== b[on] || (b[on] === true && nums.some((k) => a[k] !== b[k])));
 }
 
-/** The goal the promise is drawn around, and the others in words. */
-export function promiseParts(a: NewYearAnswers): { main: { days: number; label: string }; rest: string[] } {
-  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
-  const parts = [
-    ...(a.workouts ? [{ days: a.days, label: `${n(a.days, 'workout', 'workouts')} a week`, short: '' }] : []),
-    ...(a.calories ? [{ days: a.calorieDays, label: `${n(a.calorieDays, 'calorie day', 'calorie days')} a week`, short: n(a.calorieDays, 'calorie day', 'calorie days') }] : []),
-    ...(a.weight ? [{ days: a.weighIns, label: `${n(a.weighIns, 'weigh-in', 'weigh-ins')} a week`, short: n(a.weighIns, 'weigh-in', 'weigh-ins') }] : []),
-  ];
-  const [main = { days: 3, label: 'Your goals', short: '' }, ...others] = parts;
-  return { main: { days: main.days, label: main.label }, rest: others.map((p) => (others.length === 1 ? p.label : p.short)) };
+/** The weekly goal the promise is drawn around: workouts, else calories, else weigh-ins. */
+export function promiseGoal(a: NewYearAnswers): { days: number; label: string } {
+  const [days, one, many] = a.workouts
+    ? [a.days, 'workout', 'workouts'] as const
+    : a.calories ? [a.calorieDays, 'calorie day', 'calorie days'] as const : [a.weighIns, 'weigh-in', 'weigh-ins'] as const;
+  return { days, label: `${days} ${days === 1 ? one : many} a week` };
 }
 
 /** Which of Mon to Sun to light for a goal of `n` days: spread out, with rest between. */

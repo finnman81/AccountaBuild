@@ -4,12 +4,14 @@ import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withDelay
 
 import AppText from '../ui/AppText';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
+import { streakMultiplier } from '../../mmr/constants';
 import { colors, spacing } from '../../theme';
-import { promiseParts, spreadDays, type NewYearAnswers } from '../../viewmodels/newYear';
+import { promiseGoal, spreadDays, type NewYearAnswers } from '../../viewmodels/newYear';
 import { buzz, MARK_OFF, Rise, useCompact } from './parts';
 import { Title } from './QuestionScenes';
 
 const WEEKS = ['Jan 4', 'Jan 11', 'Jan 18', 'Jan 25'];
+const STREAK_BONUS = Math.round((streakMultiplier(WEEKS.length) - 1) * 100);
 const START = 450;
 const STEP = 45; // ms between days
 
@@ -32,13 +34,14 @@ export default function PromiseScene({ goals, hasGroup }: { goals: NewYearAnswer
     const ts = WEEKS.map((_, w) => setTimeout(buzz.pick, START + (w * 7 + 6) * STEP));
     return () => ts.forEach(clearTimeout);
   }, []);
-  const { main, rest } = promiseParts(goals);
+  const main = promiseGoal(goals);
   const lit = spreadDays(main.days);
   const lines: Array<[string, string]> = [
+    // The yearly reset puts week streaks at 0, so week 4 is the same for everyone.
+    ['What four weeks gets you', `${STREAK_BONUS}% more FP and a streak freeze. Week streaks start over Jan 4, so everyone begins at zero.`],
     main.days < 7
       ? [`Any ${main.days} ${main.days === 1 ? 'day' : 'days'} you like`, 'Rest days are part of the plan.']
       : ['Every day', "That's the goal you picked. You can still change it."],
-    ...(rest.length ? [['Plus your other goals', `${rest.join(' and ')}.`] as [string, string]] : []),
     hasGroup
       ? ['Your group sees you locked in', 'A missed day never costs extra FP.']
       : ['Missed one? Keep going', 'Locking in never costs you extra FP.'],
