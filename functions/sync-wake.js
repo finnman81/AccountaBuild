@@ -9,8 +9,10 @@
  *
  * WHO: iPhones on build 41+ (older builds lack the background mode and would
  * drop the push), with health sync in use, opened in the last 14 days.
- * WHEN: hourly, 6:20 to 22:20 ET, and only if the phone has not synced by
- * itself in the last 3 hours. A phone whose own wakes work gets none.
+ * WHEN: every 30 minutes, 6 AM to 10:30 PM ET, and only if the phone has not
+ * READ Health in the last 50 minutes: at most about one an hour, inside the two
+ * to three an hour Apple allows. A wake on a locked phone reads nothing (Health
+ * is encrypted then), so it does not count and the next round tries again.
  *
  * iOS throttles silent pushes and skips them in Low Power Mode. This is a
  * backup, never a promise.
@@ -21,11 +23,17 @@
 const { isExpoToken } = require('./push-helper');
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
-const QUIET_GAP_MS = 3 * 60 * 60 * 1000;
+const QUIET_GAP_MS = 50 * 60 * 1000;
 const ACTIVE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const DEFAULT_MIN_BUILD = 41;
 
 const ms = (t) => (t && typeof t.toMillis === 'function' ? t.toMillis() : 0);
+
+/** When this phone last read Health in the background. 0 = never, or it was locked. */
+function lastRead(bg) {
+  if (bg.lastReadAt) return ms(bg.lastReadAt);
+  return bg.lastSynced === false ? 0 : ms(bg.lastWakeAt);
+}
 
 /** Who gets a wake now. Pure, so the test and the dry run share it. */
 function pickWakes(users, nowMs, minBuild) {
@@ -39,7 +47,8 @@ function pickWakes(users, nowMs, minBuild) {
     // healthBg exists once a phone has synced from Health at least once.
     if (!d.healthBg) continue;
     if (nowMs - ms(h.lastOpenedAt) > ACTIVE_WINDOW_MS) continue;
-    if (nowMs - ms(d.healthBg.lastWakeAt) < QUIET_GAP_MS) continue;
+    if (d.healthBg.lastWhy === 'sync-off') continue;
+    if (nowMs - lastRead(d.healthBg) < QUIET_GAP_MS) continue;
     picked.push({ uid: u.id, token: d.expoPushToken });
   }
   return picked;

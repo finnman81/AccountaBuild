@@ -8,6 +8,8 @@ export type HealthWorkout = {
   startDate: Date;
   endDate: Date;
   uuid?: string;
+  /** The app that wrote it: bundle id on iPhone, package name on Android. */
+  sourceId?: string;
 };
 
 export type HealthCalories = {
@@ -217,6 +219,13 @@ export async function readRecentWorkouts(daysBack = 7): Promise<HealthWorkout[]>
     return await (service as any).readRecentWorkouts(daysBack);
   }
   return [];
+}
+
+/** The phone is locked, so Health cannot be read right now (iPhone only). */
+export async function isHealthLocked(): Promise<boolean> {
+  if (Platform.OS !== 'ios') return false;
+  const service = await getHealthKitService();
+  return service?.isHealthLocked?.() ?? false;
 }
 
 /** Weight entries for the last `daysBack` days (latest per day) — sync backfill. */

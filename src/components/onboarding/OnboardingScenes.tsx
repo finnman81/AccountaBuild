@@ -101,7 +101,7 @@ export function RanksScene({ width }: { width: number }) {
     <>
       <Title onWash sub="Hit your weekly goals to earn Fitness Points (FP) and move up. Miss a week and you slip.">{`You start at ${STARTING_TIER}`}</Title>
       <Rise i={1} style={{ marginTop: compact ? 14 : 26, alignSelf: 'center' }}>
-        <MetalRankCard tier={STARTING_TIER} division={STARTING_DIVISION} width={width} left="Where you start" />
+        <MetalRankCard tier={STARTING_TIER} division={STARTING_DIVISION} width={width} />
       </Rise>
       <Rise i={2} style={{ marginTop: compact ? 14 : 26 }}>
         <View style={styles.ladder} accessible accessibilityLabel={`Eight ranks, from ${TIERS[0]} to ${TIERS[TIERS.length - 1]}. You start at ${STARTING_TIER}.`}>

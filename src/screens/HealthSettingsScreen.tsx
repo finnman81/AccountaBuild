@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics';
 
 import AppText from '../components/ui/AppText';
 import Card from '../components/ui/Card';
+import ConnectedApps from '../components/health/ConnectedApps';
 import PrimaryButton from '../components/ui/PrimaryButton';
 import { AuthContext } from '../store/AuthContext';
 import { useActiveGroup } from '../store/ActiveGroupContext';
@@ -302,7 +303,7 @@ export default function HealthSettingsScreen() {
     );
   }
 
-  const platformName = Platform.OS === 'ios' ? 'Apple Health' : 'Google Fit';
+  const platformName = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
 
   return (
     <View style={styles.container}>
@@ -432,6 +433,7 @@ export default function HealthSettingsScreen() {
             )}
           </Card>
 
+          <ConnectedApps ready={isAvailable && permissions.workouts} />
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

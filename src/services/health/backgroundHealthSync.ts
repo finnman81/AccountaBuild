@@ -74,6 +74,8 @@ type WakeEntry = {
   ok?: boolean;
   why?: string;
   workouts?: number;
+  /** Workouts read, by app: { apple: 3, garmin: 1 }. */
+  sources?: Record<string, number>;
   /** Seconds of background time iOS still allowed at the end (native builds). */
   bgLeft?: number | null;
 };
@@ -110,6 +112,10 @@ function uploadTrace(uid: string, entry: WakeEntry, list: WakeEntry[]): void {
         lastTrigger: entry.trigger,
         lastSynced: entry.ok === true,
         lastState: entry.state,
+        lastWhy: entry.why ?? null,
+        // Only a wake that could READ Health counts. The server keeps nudging a
+        // phone until this moves (functions/sync-wake.js).
+        ...(entry.ok ? { lastReadAt: serverTimestamp() } : {}),
       },
       healthBgLog: list,
     },
@@ -186,11 +192,20 @@ async function headlessSync(trigger: WakeTrigger): Promise<boolean> {
     entry.settingsMs = Date.now() - t1;
     if (!settings.syncWorkouts && !settings.syncCalories && !settings.syncWeight) return await finish(false, 'sync-off');
 
+    // A locked iPhone encrypts Health: every read fails and looks like "no
+    // workouts". Found 2026-12-28: 3 in 4 background wakes "synced" nothing,
+    // most of them overnight. Say so, so the server tries again later.
+    const { isHealthLocked } = await import('./healthService');
+    if (await isHealthLocked()) return await finish(false, 'locked');
+
     const t2 = Date.now();
     const { syncHealthData } = await import('../healthSync');
     const result = await syncHealthData(uid, groupId, settings);
     entry.syncMs = Date.now() - t2;
     entry.workouts = result?.workoutsSynced ?? 0;
+    if (result?.sources) entry.sources = result.sources;
+    // Locked while we were reading: what we got cannot be trusted as "nothing new".
+    if (!entry.workouts && (await isHealthLocked())) return await finish(false, 'locked');
     return await finish(true, result?.errors?.length ? `errors: ${result.errors.join('; ')}` : undefined);
   } catch (e) {
     return await finish(false, `threw: ${String(e)}`);

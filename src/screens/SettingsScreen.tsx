@@ -129,7 +129,7 @@ export default function SettingsScreen() {
 
         <AppText variant="eyebrow" color="muted" style={styles.sectionLabel}>Health</AppText>
         <View style={styles.group}>
-          <NavRow title="Apple Health sync" value="Manage" onPress={() => nav.navigate('HealthSettings')} />
+          <NavRow title="Health, Garmin and Strava" value="Manage" onPress={() => nav.navigate('HealthSettings')} />
           <NavRow title="Auto-log rules" value="Workouts ≥ 15 min" onPress={() => nav.navigate('HealthSettings')} divider={false} />
         </View>
 

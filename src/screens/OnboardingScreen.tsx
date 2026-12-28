@@ -537,7 +537,7 @@ export default function OnboardingScreen({ onExit, invited }: { onExit?: () => v
           <Rise i={1} style={{ marginTop: (height < 740 ? 16 : 28) * scale, alignSelf: 'center' }}>
             {d.locked
               ? <LockDial p={whole} shut={whole} lit={NEW_YEAR.days} size={size} tier={STARTING_TIER} locked label={weeks.range} />
-              : <MetalRankCard tier={STARTING_TIER} division={STARTING_DIVISION} width={Math.max(176, size * 0.86)} left="Where you start" />}
+              : <MetalRankCard tier={STARTING_TIER} division={STARTING_DIVISION} width={Math.max(176, size * 0.86)} />}
           </Rise>
           {canConnect && goals.workouts ? <Rise i={2} style={{ marginTop: (height < 740 ? 16 : 30) * scale }}><HealthRow name={HEALTH} state={health} onPress={() => void connect()} /></Rise> : null}
         </>

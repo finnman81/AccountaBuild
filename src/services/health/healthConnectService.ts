@@ -122,7 +122,7 @@ export async function readTodayWorkouts(daysBack = 0): Promise<HealthWorkout[]> 
         const start = new Date(r.startTime);
         const end = new Date(r.endTime);
         const durationMinutes = Math.max(1, Math.round((end.getTime() - start.getTime()) / 60000));
-        return { workoutType: mapExerciseType(r.exerciseType), durationMinutes, startDate: start, endDate: end, uuid: r?.metadata?.id ? String(r.metadata.id) : undefined };
+        return { workoutType: mapExerciseType(r.exerciseType), durationMinutes, startDate: start, endDate: end, uuid: r?.metadata?.id ? String(r.metadata.id) : undefined, sourceId: r?.metadata?.dataOrigin ? String(r.metadata.dataOrigin) : undefined };
       })
       .filter((w) => Number.isFinite(w.durationMinutes) && w.durationMinutes > 0);
   } catch (e) {

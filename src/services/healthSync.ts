@@ -8,6 +8,7 @@ import { resolveHealthLogId, healthLogDocId, isRecentImportDate } from './health
 import { getAnchor, setAnchor } from './health/healthAnchors';
 import { formatYYYYMMDDLocal, todayYYYYMMDD } from '../utils/dates';
 import * as HealthService from './health/healthService';
+import { countBySource, oneCopyEach, type SourceApp } from '../viewmodels/healthSources';
 import { notifySyncFinished, notifySyncStarted } from './syncEvents';
 import type { HealthSettings } from './healthSettings';
 
@@ -16,6 +17,8 @@ export type SyncResult = {
   caloriesSynced: boolean;
   weightSynced: boolean;
   errors: string[];
+  /** Workouts read, by the app that wrote them. */
+  sources?: Partial<Record<SourceApp, number>>;
   diagnostics?: {
     workouts?: { dataFromHealth: any; syncedCount?: number; reason?: string };
     calories?: { dataFromHealth: any; syncedCount?: number; reason?: string };
@@ -161,19 +164,13 @@ export async function syncHealthData(uid: string, groupId: string, settings: Hea
           // Near-duplicate suppression: phones + watches frequently record the
           // SAME session as two HealthKit samples with different uuids
           // (observed in prod: 53m@9:51 + 49m@9:50 lifting pairs). Same
-          // workout type starting within 15 minutes = one session; keep the
-          // longest sample.
-          const kept: typeof items = [];
-          for (const w of [...items].sort((a, b) => b.durationMinutes - a.durationMinutes)) {
-            const wDate = formatYYYYMMDDLocal(w.startDate);
-            const dup = kept.some(
-              (k) =>
-                k.workoutType === w.workoutType &&
-                formatYYYYMMDDLocal(k.startDate) === wDate &&
-                Math.abs(k.startDate.getTime() - w.startDate.getTime()) <= 15 * 60 * 1000,
-            );
-            if (!dup) kept.push(w);
-          }
+          // workout type starting within 15 minutes = one session. Garmin and
+          // Strava do the same, often minutes apart: keep the logged copy.
+          const kept = await oneCopyEach(items, formatYYYYMMDDLocal, async (w) => {
+            const id = resolveHealthLogId(w.uuid, { type: 'workout', date: formatYYYYMMDDLocal(w.startDate), value: w.durationMinutes, source });
+            return (await getDoc(doc(db, 'groups', groupId, 'logs', id))).exists();
+          });
+          result.sources = countBySource(items.map((w) => w.sourceId));
 
           let synced = 0;
           const importedIds = new Set<string>();

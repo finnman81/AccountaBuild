@@ -18,12 +18,23 @@ function user(over: Record<string, any> = {}) {
 }
 
 describe('silent sync pushes: who gets one', () => {
-  it('wakes an iPhone on build 41 that has not synced for 3 hours', () => {
+  it('wakes an iPhone on build 41 that has not synced for a while', () => {
     expect(pickWakes([user()], NOW, 41).map((p: any) => p.uid)).toEqual(['u1']);
   });
 
-  it('leaves a phone alone when it synced by itself in the last 3 hours', () => {
+  it('leaves a phone alone when it synced by itself just now', () => {
     expect(pickWakes([user({ healthBg: { lastWakeAt: ts(QUIET_GAP_MS - 60000) } })], NOW, 41)).toEqual([]);
+  });
+
+  it('tries again when the last wake found the phone locked', () => {
+    const locked = { lastWakeAt: ts(60000), lastSynced: false, lastWhy: 'locked' };
+    expect(pickWakes([user({ healthBg: locked })], NOW, 41)).toHaveLength(1);
+    expect(pickWakes([user({ healthBg: { ...locked, lastReadAt: ts(5 * HOUR) } })], NOW, 41)).toHaveLength(1);
+    expect(pickWakes([user({ healthBg: { ...locked, lastReadAt: ts(20 * 60000) } })], NOW, 41)).toEqual([]);
+  });
+
+  it('leaves a member alone who turned sync off', () => {
+    expect(pickWakes([user({ healthBg: { lastWakeAt: ts(5 * HOUR), lastSynced: false, lastWhy: 'sync-off' } })], NOW, 41)).toEqual([]);
   });
 
   it('skips builds that cannot take a silent push', () => {

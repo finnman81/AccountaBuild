@@ -11,6 +11,7 @@ import {
   queryStatisticsForQuantity,
   getMostRecentQuantitySample,
   isHealthDataAvailable,
+  isProtectedDataAvailable,
   enableBackgroundDelivery,
   subscribeToChanges,
   UpdateFrequency,
@@ -34,6 +35,8 @@ export type HealthKitWorkout = {
    */
   rawActivityType?: string;
   sourceName?: string;
+  /** Bundle id of the app that wrote it: com.garmin.connect.mobile. */
+  sourceId?: string;
 };
 
 export type HealthKitCalories = {
@@ -236,6 +239,32 @@ export async function checkHealthKitPermissions(): Promise<{
   return { workouts, calories, weight };
 }
 
+/** The app that wrote a sample. `source.name` is no use: it reads "SourceProxy". */
+export function sampleSource(w: any): { id?: string; name?: string } {
+  const s = w?.sourceRevision?.source ?? w?.source;
+  let json: any;
+  try {
+    json = typeof s?.toJSON === 'function' ? s.toJSON() : undefined;
+  } catch {
+    /* fall through to the plain fields */
+  }
+  const id = json?.bundleIdentifier || s?.bundleIdentifier;
+  const name = json?.name || (s?.name !== 'SourceProxy' ? s?.name : undefined) || w?.sourceName;
+  return { id: id ? String(id) : undefined, name: name ? String(name) : undefined };
+}
+
+/**
+ * True while the iPhone is locked. iOS encrypts Health then, so every read
+ * fails, and a failed read looks exactly like "no workouts".
+ */
+export function isHealthLocked(): boolean {
+  try {
+    return Platform.OS === 'ios' && isProtectedDataAvailable() === false;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Map a single HealthKit workout sample/proxy to our HealthKitWorkout shape.
  * Returns null if the activity type can't be mapped. Shared by the today-window
@@ -247,6 +276,7 @@ export function mapWorkoutSample(w: any): HealthKitWorkout | null {
   // strength" override turned walks into weightLifting whenever the source
   // app's name held gym/weight/strong; real strength training arrives as 50.
   let workoutType = mapHealthKitWorkoutType(w.workoutActivityType);
+  const from = sampleSource(w);
 
   // Distance-based inference for UNCLASSIFIED workouts. This used to key on
   // 'weightLifting' because that was the mapper's default for unknowns — a bad
@@ -259,7 +289,7 @@ export function mapWorkoutSample(w: any): HealthKitWorkout | null {
     const hasDistance = distance && typeof distance === 'number' && distance > 0;
 
     // Check source app name for clues
-    const sourceName = (w.source?.name || w.sourceRevision?.source?.name || w.sourceName || '').toLowerCase();
+    const sourceName = `${from.name ?? ''} ${from.id ?? ''}`.toLowerCase();
     const isRunningApp = sourceName.includes('runna') || sourceName.includes('nike') ||
                         sourceName.includes('strava') || sourceName.includes('runkeeper') ||
                         sourceName.includes('runtastic') || sourceName.includes('garmin');
@@ -308,7 +338,8 @@ export function mapWorkoutSample(w: any): HealthKitWorkout | null {
     endDate,
     uuid: w.uuid ? String(w.uuid) : undefined,
     rawActivityType: w.workoutActivityType != null ? String(w.workoutActivityType) : undefined,
-    sourceName: String(w.source?.name || w.sourceRevision?.source?.name || w.sourceName || '') || undefined,
+    sourceName: from.name,
+    sourceId: from.id,
   };
 }
 
@@ -448,7 +479,7 @@ export function mapDietaryEnergySample(sample: any): HealthKitCalorieEntry | nul
   if (Number.isNaN(startDate.valueOf())) return null;
 
   const meal = extractMealType(sample);
-  const source = sample.source?.name || sample.sourceRevision?.source?.name || sample.sourceName || undefined;
+  const source = sampleSource(sample).name;
 
   return {
     calories: Math.round(qty),
