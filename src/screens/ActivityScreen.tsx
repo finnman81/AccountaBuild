@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { HomeStackParamList } from '../navigation/types';
 import { AuthContext } from '../store/AuthContext';
 import { subscribeMyActivity, markAllActivityRead, type ActivityItem, type ActivityType } from '../services/activity';
+import { navigateToGroupInfo } from '../navigation/navigationRef';
 import AppText from '../components/ui/AppText';
 import { getHydrated, setHydrated } from '../services/hydrationCache';
 import { colors, radius, spacing } from '../theme';
@@ -19,6 +20,8 @@ const META: Record<ActivityType, { icon: string; tint: string; bg: string }> = {
   reaction: { icon: 'heart', tint: colors.primary, bg: colors.primaryTint },
   freeze: { icon: 'snowflake', tint: '#7DD3FC', bg: 'rgba(125,211,252,0.12)' },
   promotion: { icon: 'chevron-double-up', tint: colors.success, bg: colors.successTint },
+  joinRequest: { icon: 'account-plus-outline', tint: colors.primary, bg: colors.primaryTint },
+  joinApproved: { icon: 'account-check-outline', tint: colors.success, bg: colors.successTint },
   demotion: { icon: 'chevron-double-down', tint: colors.danger, bg: 'rgba(255,90,90,0.12)' },
 };
 
@@ -86,7 +89,13 @@ export default function ActivityScreen({ navigation }: Props) {
             {items.map((it, i) => {
               const meta = META[it.type] ?? META.cheer;
               return (
-                <View key={it.id} style={[styles.row, i < items.length - 1 && styles.divider]}>
+                <TouchableOpacity
+                  key={it.id}
+                  style={[styles.row, i < items.length - 1 && styles.divider]}
+                  activeOpacity={0.7}
+                  disabled={!it.groupId}
+                  onPress={() => it.groupId && navigateToGroupInfo(it.groupId)}
+                >
                   <View style={[styles.iconWrap, { backgroundColor: meta.bg }]}>
                     <Icon source={meta.icon} size={20} color={meta.tint} />
                   </View>
@@ -95,7 +104,7 @@ export default function ActivityScreen({ navigation }: Props) {
                     <AppText variant="rowSubtitle" color="muted">{it.body}</AppText>
                   </View>
                   <AppText variant="label" color="muted">{relativeTime(it.createdAtMs)}</AppText>
-                </View>
+                </TouchableOpacity>
               );
             })}
           </View>

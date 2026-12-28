@@ -26,6 +26,8 @@ const GROUP_OF = {
   cheer: 'direct',
   nudge: 'direct',
   reaction: 'direct',
+  joinRequest: 'direct',
+  joinApproved: 'direct',
   reminder: 'reminder',
   streakRisk: 'progress',
   vacationPrompt: 'progress',

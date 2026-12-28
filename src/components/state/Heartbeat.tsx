@@ -10,6 +10,7 @@ import { noteAlive } from '../../services/sessionDiag';
 import { setErrorReporterUser, flushPendingErrors } from '../../services/errorReporter';
 import { whenAppSettled } from '../../services/startupGate';
 import { isSentryActive } from '../../services/sentry';
+import { nativeBuildVersion } from '../../utils/nativeBuild';
 
 /**
  * App-health heartbeat: on open/foreground (throttled to hourly), stamp the
@@ -20,21 +21,6 @@ import { isSentryActive } from '../../services/sentry';
  */
 const THROTTLE_MS = 60 * 60 * 1000;
 
-/**
- * The build installed on the phone. Constants.nativeBuildVersion is null on
- * SDK 54; expo-application has it, and ships in build 41+ (older builds: null).
- * The server reads this to decide who can take a silent sync push.
- */
-function nativeBuildVersion(): string | null {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const v = require('expo-application').nativeBuildVersion;
-    if (v) return String(v);
-  } catch {
-    /* module not in this build */
-  }
-  return (Constants as any).nativeBuildVersion ?? null;
-}
 const LAST_BEAT_KEY = 'lastHeartbeatAt';
 
 export default function Heartbeat() {

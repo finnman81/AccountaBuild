@@ -15,6 +15,7 @@
  */
 const { getAuth } = require('firebase-admin/auth');
 const { FieldValue } = require('firebase-admin/firestore');
+const { forgetFriend } = require('./friends');
 
 /** Every subcollection under users/{uid} (verified against prod). */
 const USER_SUBCOLLECTIONS = [
@@ -123,6 +124,9 @@ async function deleteAccount(db, uid) {
   // 6. Release the username so it can be reused.
   const unameSnap = await db.collection('usernames').where('uid', '==', uid).get().catch(() => null);
   if (unameSnap) await Promise.all(unameSnap.docs.map((d) => d.ref.delete().catch(() => {})));
+
+  // Friend matching: their number and email keys, and any request still out.
+  await forgetFriend(db, uid);
 
   // 7. Identity last.
   await db.collection('visibility').doc(uid).delete().catch(() => {});

@@ -21,6 +21,7 @@ import {
 import { useActiveGroup } from '../store/ActiveGroupContext';
 import { subscribePublicUsers, type PublicUser } from '../services/publicUsers';
 import { friendlyNameFromDisplayName } from '../utils/formatters';
+import JoinRequests from '../components/friends/JoinRequests';
 import AppText from '../components/ui/AppText';
 import Avatar from '../components/ui/Avatar';
 import { useCachedSubscription, useEased } from '../hooks/useCached';
@@ -161,6 +162,8 @@ export default function GroupInfoScreen({ route, navigation }: Props) {
           <AppText variant="pageTitle" color="primary" numberOfLines={1} style={styles.heroName}>{group?.name ?? 'Group'}</AppText>
           <AppText variant="rowSubtitle" color="muted">{members.length} member{members.length === 1 ? '' : 's'}</AppText>
         </View>
+
+        {isAdmin ? <JoinRequests groups={[{ groupId, name: group?.name ?? 'your group' }]} onDone={setSnack} /> : null}
 
         {/* Invite code */}
         {inviteCode ? (

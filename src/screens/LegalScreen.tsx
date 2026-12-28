@@ -80,6 +80,20 @@ export default function LegalScreen() {
           </P>
         </Section>
 
+        <Section title="Finding friends">
+          <P>
+            If you search your contacts, your phone scrambles their numbers and emails first. We
+            check the scrambled versions for members, then drop them. We don't keep your contacts
+            and we never message them.
+          </P>
+          <P>
+            Nobody finds you unless you turn on "Let friends find you". Then people who have your
+            email or number see your name, photo, and the names and sizes of your groups. If you
+            add your number, we keep a scrambled copy and its last four digits. Turning it off
+            deletes both.
+          </P>
+        </Section>
+
         <Section title="Deleting your account">
           <P>
             You can delete your account at any time from Settings. This permanently removes your

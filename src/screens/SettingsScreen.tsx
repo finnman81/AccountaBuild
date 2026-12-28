@@ -7,6 +7,7 @@ import Constants from 'expo-constants';
 
 import { AuthContext } from '../store/AuthContext';
 import { getNotifLevelSettings } from '../services/appSettings';
+import { canFindFriends } from '../services/friends';
 import { isPreviewAccount } from '../services/newYear';
 import { deleteMyAccount } from '../services/accountDeletion';
 import { SUPPORT_EMAIL } from './LegalScreen';
@@ -129,7 +130,7 @@ export default function SettingsScreen() {
 
         <AppText variant="eyebrow" color="muted" style={styles.sectionLabel}>Health</AppText>
         <View style={styles.group}>
-          <NavRow title="Health, Garmin and Strava" value="Manage" onPress={() => nav.navigate('HealthSettings')} />
+          <NavRow title="Health, Garmin, Strava, WHOOP" value="Manage" onPress={() => nav.navigate('HealthSettings')} />
           <NavRow title="Auto-log rules" value="Workouts ≥ 15 min" onPress={() => nav.navigate('HealthSettings')} divider={false} />
         </View>
 
@@ -138,6 +139,7 @@ export default function SettingsScreen() {
           <NavRow title="Edit profile" onPress={() => nav.navigate('EditProfile')} />
           <NavRow title="Vacation weeks" value="Up to 2 weeks" onPress={() => nav.navigate('Vacation')} />
           <NavRow title="Hibernation" value="Away a month or more" onPress={() => nav.navigate('Hibernation')} />
+          {canFindFriends() ? <NavRow title="Friends and contacts" onPress={() => nav.navigate('FindFriends')} /> : null}
           <NavRow title="Blocked users" onPress={() => nav.navigate('BlockedUsers')} />
           <NavRow title="Email" value={user?.email ?? ''} divider={false} />
         </View>

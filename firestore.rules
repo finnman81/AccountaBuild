@@ -205,6 +205,15 @@ service cloud.firestore {
       allow read, update, delete: if false;
     }
 
+    // Friends from contacts (functions/friends.js). Hashed numbers and emails
+    // of members who chose to be found. Nobody reads these but the server.
+    match /friendKeys/{hash} {
+      allow read, write: if false;
+    }
+    match /friendState/{uid} {
+      allow read, write: if false;
+    }
+
     // App-level remote config (update banner, kill switches) — admin-written only.
     match /config/{docId} {
       allow read: if signedIn();
@@ -371,6 +380,13 @@ service cloud.firestore {
           (isGroupMember(groupId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions']))
         );
         allow delete: if signedIn() && request.auth.uid == resource.data.uid;
+      }
+
+      // Someone asked to join (functions/friends.js). Admins see them; the
+      // server writes them and adds the member.
+      match /joinRequests/{uid} {
+        allow read: if isGroupAdmin(groupId);
+        allow write: if false;
       }
 
       match /goals/{uid} {

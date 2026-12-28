@@ -16,7 +16,7 @@ const STORE = OS === 'ios' ? 'Apple Health' : 'Health Connect';
 const GUIDES = connectGuides(OS);
 
 /**
- * Garmin and Strava, through Apple Health. No app may read another app's
+ * Garmin, Strava and WHOOP, through Apple Health. No app may read another app's
  * switches, so "connected" means what we can see: workouts that app wrote.
  */
 export default function ConnectedApps({ ready }: { ready: boolean }) {
@@ -34,9 +34,9 @@ export default function ConnectedApps({ ready }: { ready: boolean }) {
 
   return (
     <Card style={styles.card}>
-      <AppText variant="cardLabel" color="primary">Garmin and Strava</AppText>
+      <AppText variant="cardLabel" color="primary">Garmin, Strava and WHOOP</AppText>
       <AppText variant="rowSubtitle" color="secondary" style={styles.intro}>
-        {`Both can send your workouts to ${STORE}. Set it up once and they log here too.`}
+        {`All three can send your workouts to ${STORE}. Set it up once and they log here too.`}
       </AppText>
       {GUIDES.map((g) => {
         const n = counts[g.app] ?? 0;

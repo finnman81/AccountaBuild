@@ -53,6 +53,7 @@ export type GroupsStackParamList = {
   GroupList: undefined;
   CreateGroup: undefined;
   JoinGroup: { joinCode?: string } | undefined;
+  FindFriends: undefined;
   GroupInfo: { groupId: string };
   GroupChat: { groupId: string };
   Challenge: { groupId: string };
@@ -76,6 +77,7 @@ export type ProfileStackParamList = {
   Notifications: undefined;
   HealthSettings: undefined;
   BlockedUsers: undefined;
+  FindFriends: undefined;
   Hibernation: undefined;
   Vacation: undefined;
   Legal: undefined;

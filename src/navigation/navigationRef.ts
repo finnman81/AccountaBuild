@@ -43,6 +43,13 @@ export function navigateToJoinGroup(joinCode: string) {
   });
 }
 
+/** Deep-link to a group's page (a join request, or a yes to yours). */
+export function navigateToGroupInfo(groupId: string) {
+  runOrQueue(() => {
+    navigationRef.navigate('MainTabs', { screen: 'GroupsTab', params: { screen: 'GroupInfo', params: { groupId }, initial: false } } as any);
+  });
+}
+
 /** Open the weekly report (auto-open launcher + recap banner). Queues until
  * the container is ready — a component-hook navigate that fires on the first
  * Firestore snapshot can silently no-op during startup. */

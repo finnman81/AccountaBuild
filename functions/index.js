@@ -35,6 +35,7 @@ const { publishCelebration } = require('./celebrations');
 
 exports.setHibernation = setHibernation;
 exports.vacation = require('./vacation').vacation;
+exports.friends = require('./friends').friends;
 exports.streakMilestone = require('./streak-milestone').streakMilestone;
 const core = require('./mmr-core');
 const { sendExpoPushes, isExpoToken, prefEnabled, inQuietHours } = require('./push-helper');
@@ -1228,6 +1229,7 @@ exports.creditInviter = onDocumentWritten('groups/{groupId}/members/{memberId}',
 
 // A deleted group takes its join codes with it, personal ones included.
 exports.cleanupGroupCodes = onDocumentDeleted('groups/{groupId}', async (event) => {
+  await require('./friends').deleteRequests(db, event.params.groupId).catch((e) => console.error('[cleanupGroupCodes] requests failed', e));
   const n = await inviteCodes.deleteCodesForGroup(db, event.params.groupId).catch((e) => {
     console.error('[cleanupGroupCodes] failed', e);
     return 0;

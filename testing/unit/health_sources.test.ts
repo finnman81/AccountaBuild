@@ -16,8 +16,8 @@ describe('where a workout came from', () => {
     expect(sourceApp('SourceProxy')).toBeNull();
     expect(countBySource(['SourceProxy', undefined, 'com.strava'])).toEqual({ strava: 1 });
   });
-  it('has steps for both apps on both phones', () => {
-    for (const os of ['ios', 'android'] as const) expect(connectGuides(os).map((g) => g.steps.length)).toEqual([3, 3]);
+  it('has steps for every app on both phones', () => {
+    for (const os of ['ios', 'android'] as const) expect(connectGuides(os).map((g) => g.steps.length)).toEqual([3, 3, 3]);
   });
 });
 

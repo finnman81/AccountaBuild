@@ -26,10 +26,10 @@ export function sourceApp(id?: string | null): SourceApp | null {
   return MATCH.find(([part]) => s.includes(part))?.[1] ?? 'other';
 }
 
-export type GuideApp = 'garmin' | 'strava';
+export type GuideApp = 'garmin' | 'strava' | 'whoop';
 export type Guide = { app: GuideApp; name: string; steps: string[]; note: string };
 
-/** Steps checked against Garmin's and Strava's own help pages, 2026-12-28. */
+/** Steps checked against Garmin's, Strava's and WHOOP's own help pages, 2026-12-28. */
 export function connectGuides(os: 'ios' | 'android'): Guide[] {
   const store = os === 'ios' ? 'Apple Health' : 'Health Connect';
   return [
@@ -48,6 +48,14 @@ export function connectGuides(os: 'ios' | 'android'): Guide[] {
         ? ['In Strava, open the You tab and tap the settings icon.', 'Tap Manage Apps and Devices, then Health, and connect.', 'Allow Workouts, then turn on Send to Health.']
         : ['In Strava, open the You tab and tap the settings icon.', 'Tap Manage Apps and Devices, then Health Connect.', 'Follow the prompts to connect.'],
       note: `Strava sends each activity to ${store}. We pick it up from there.`,
+    },
+    {
+      app: 'whoop',
+      name: 'WHOOP',
+      steps: os === 'ios'
+        ? ['In WHOOP, tap More, then App Settings.', 'Tap Integrations, then Apple Health, then Connect.', 'Turn on Workouts and tap Allow.']
+        : ['In WHOOP, tap More.', 'Under Account & Settings, tap Integrations.', 'Tap Health Connect, then Set Up, and allow Exercise.'],
+      note: `WHOOP sends your workouts to ${store}. Stretching and meditation stay in WHOOP.`,
     },
   ];
 }

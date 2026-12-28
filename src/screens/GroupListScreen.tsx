@@ -10,6 +10,9 @@ import * as Clipboard from 'expo-clipboard';
 
 import InviteSeats, { useInviteSeats } from '../components/social/InviteSeats';
 import { sendInvite, textInvite } from '../services/invites';
+import JoinRequests from '../components/friends/JoinRequests';
+import PressableScale from '../components/ui/PressableScale';
+import { canFindFriends } from '../services/friends';
 import AppText from '../components/ui/AppText';
 import PrimaryButton from '../components/ui/PrimaryButton';
 import GroupCard from '../components/group/GroupCard';
@@ -143,6 +146,19 @@ export default function GroupListScreen({ navigation }: Props) {
           </PrimaryButton>
         </View>
 
+        {canFindFriends() ? (
+          <PressableScale style={styles.find} onPress={() => navigation.navigate('FindFriends')} accessibilityRole="button">
+            <Icon source="account-search-outline" size={24} color={colors.textPrimary} />
+            <View style={{ flex: 1 }}>
+              <AppText variant="rowTitle" color="primary">Find friends</AppText>
+              <AppText variant="rowSubtitle" color="muted" style={{ marginTop: 2 }}>See who in your contacts is already here</AppText>
+            </View>
+            <Icon source="chevron-right" size={20} color={colors.textMuted} />
+          </PressableScale>
+        ) : null}
+
+        <JoinRequests groups={groups.filter((g) => g.role === 'admin')} onDone={setSnack} />
+
         {isLoading ? (
           <View style={styles.stateWrap}><LoadingState skeletonCount={2} /></View>
         ) : error ? (
@@ -227,6 +243,7 @@ const styles = StyleSheet.create({
   title: { marginBottom: spacing.base },
   actions: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.lg },
   actionBtn: { flex: 1 },
+  find: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderRadius: radius.tile, borderWidth: 1, borderColor: colors.borderCard, padding: spacing.base, marginBottom: spacing.lg },
   stateWrap: { paddingVertical: spacing.lg },
   list: { gap: spacing.base },
   inviteCard: {

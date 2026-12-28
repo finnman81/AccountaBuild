@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { ScrollView, View, StyleSheet, TouchableOpacity } from 'react-native';
+import { Alert, ScrollView, Switch, View, StyleSheet, TouchableOpacity } from 'react-native';
 import { Button, Dialog, Portal, Icon, ActivityIndicator } from 'react-native-paper';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { HomeStackParamList } from '../navigation/types';
 import { db } from '../firebase/firebase';
 import { AuthContext } from '../store/AuthContext';
 import { deleteGroupAsCreator, setGroupLogoUrl, setGroupStreakRule } from '../services/groups';
+import { setFriendsCanAsk } from '../services/friends';
 import { uploadGroupLogo } from '../services/photos';
 import AppText from '../components/ui/AppText';
 import SegmentedControl from '../components/ui/SegmentedControl';
@@ -35,6 +36,7 @@ type GroupDoc = {
   name?: string;
   logoUrl?: string | null;
   streakRule?: 'workout' | 'any';
+  friendsCanAsk?: boolean;
 };
 
 export default function GroupSettingsScreen({ route, navigation }: Props) {
@@ -99,6 +101,19 @@ export default function GroupSettingsScreen({ route, navigation }: Props) {
       await setGroupStreakRule({ groupId, streakRule: next });
     } finally {
       setIsSavingStreakRule(false);
+    }
+  };
+
+  // The switch moves at once; the group doc confirms it.
+  const [friendsCanAsk, setCanAsk] = useState<boolean | null>(null);
+  const onChangeCanAsk = async (open: boolean) => {
+    setCanAsk(open);
+    try {
+      await setFriendsCanAsk(groupId, open);
+    } catch (e) {
+      Alert.alert("That didn't save", e instanceof Error ? e.message : 'Try again.');
+    } finally {
+      setCanAsk(null);
     }
   };
 
@@ -170,6 +185,24 @@ export default function GroupSettingsScreen({ route, navigation }: Props) {
               value={(group?.streakRule ?? 'any') as 'workout' | 'any'}
               onChange={(v) => isAdmin && void onChangeStreakRule(v)}
               style={styles.segmented}
+            />
+          </View>
+          <View style={styles.divider} />
+          <View style={[styles.row, { paddingVertical: spacing.base }]}>
+            <View style={{ flex: 1 }}>
+              <AppText variant="rowTitle" color="primary">Friends can ask to join</AppText>
+              <AppText variant="rowSubtitle" color="muted" style={{ lineHeight: 18, marginTop: spacing.xs }}>
+                People who know a member see this group's name and size. An admin says yes first.
+              </AppText>
+            </View>
+            <Switch
+              value={friendsCanAsk ?? group?.friendsCanAsk !== false}
+              onValueChange={(v) => void onChangeCanAsk(v)}
+              disabled={!isAdmin || friendsCanAsk !== null}
+              trackColor={{ false: colors.ringNotLogged, true: colors.success }}
+              ios_backgroundColor={colors.ringNotLogged}
+              thumbColor={colors.textPrimary}
+              accessibilityLabel="Friends can ask to join"
             />
           </View>
         </View>

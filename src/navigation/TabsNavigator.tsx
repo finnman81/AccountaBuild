@@ -25,6 +25,7 @@ import GroupInfoScreen from '../screens/GroupInfoScreen';
 import ChallengeScreen from '../screens/ChallengeScreen';
 import CreateGroupScreen from '../screens/CreateGroupScreen';
 import JoinGroupScreen from '../screens/JoinGroupScreen';
+import FindFriendsScreen from '../screens/FindFriendsScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import RankChangeWatcher from '../components/mmr/RankChangeWatcher';
@@ -93,6 +94,7 @@ function GroupsStackNavigator() {
       <GroupsStack.Screen name="GroupList" component={GroupListScreen} options={{ headerShown: false }} />
       <GroupsStack.Screen name="CreateGroup" component={CreateGroupScreen} options={{ title: 'Create group' }} />
       <GroupsStack.Screen name="JoinGroup" component={JoinGroupScreen} options={{ title: 'Join group' }} />
+      <GroupsStack.Screen name="FindFriends" component={FindFriendsScreen} options={{ headerShown: false }} />
       <GroupsStack.Screen name="GroupInfo" component={GroupInfoScreen} options={{ headerShown: false }} />
       <GroupsStack.Screen name="Challenge" component={ChallengeScreen} options={{ headerShown: false }} />
       <GroupsStack.Screen name="GroupChat" component={GroupChatScreen} options={{ title: 'Chat' }} />
@@ -124,6 +126,7 @@ function ProfileStackNavigator() {
       <ProfileStack.Screen name="Notifications" component={NotificationsScreen} options={{ title: 'Notifications' }} />
       <ProfileStack.Screen name="HealthSettings" component={HealthSettingsScreen} options={{ title: 'Health & Fitness' }} />
       <ProfileStack.Screen name="BlockedUsers" component={BlockedUsersScreen} options={{ headerShown: false }} />
+      <ProfileStack.Screen name="FindFriends" component={FindFriendsScreen} options={{ headerShown: false }} />
       <ProfileStack.Screen name="Hibernation" component={HibernationScreen} options={{ title: 'Hibernation' }} />
       <ProfileStack.Screen name="Vacation" component={VacationScreen} options={{ title: 'Vacation' }} />
       <ProfileStack.Screen name="Legal" component={LegalScreen} options={{ headerShown: false }} />

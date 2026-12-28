@@ -71,7 +71,7 @@
     },
     "plugins": [
       "expo-font",
-      ["expo-contacts", { "contactsPermission": "AccountaBuild opens your contacts so you can pick a friend to invite. It only sees the person you choose." }],
+      ["expo-contacts", { "contactsPermission": "AccountaBuild checks your contacts for friends who are already members, and lets you pick someone to invite. Numbers and emails are scrambled on your phone, sent to our server to compare, and not kept." }],
       ["expo-audio", { "microphonePermission": "AccountaBuild plays sounds only. It never uses your microphone.", "recordAudioAndroid": false }],
       "react-native-health-connect",
       "./plugins/withHealthConnectDelegate",

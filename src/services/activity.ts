@@ -2,13 +2,14 @@ import { collection, getDocs, limit, onSnapshot, orderBy, query, where, writeBat
 
 import { db } from '../firebase/firebase';
 
-export type ActivityType = 'cheer' | 'nudge' | 'reaction' | 'freeze' | 'promotion' | 'demotion';
+export type ActivityType = 'cheer' | 'nudge' | 'reaction' | 'freeze' | 'promotion' | 'demotion' | 'joinRequest' | 'joinApproved';
 
 export type ActivityItem = {
   id: string;
   type: ActivityType;
   fromUid?: string | null;
   fromName?: string | null;
+  groupId?: string | null;
   title: string;
   body: string;
   read: boolean;
@@ -35,6 +36,7 @@ export function subscribeMyActivity(uid: string, onChange: (items: ActivityItem[
             type: x.type,
             fromUid: x.fromUid ?? null,
             fromName: x.fromName ?? null,
+            groupId: x.groupId ?? null,
             title: String(x.title ?? ''),
             body: String(x.body ?? ''),
             read: x.read === true,
