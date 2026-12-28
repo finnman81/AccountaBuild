@@ -28,7 +28,7 @@ import { INVITE_SEATS, textInvite } from '../services/invites';
 import { requestNotificationPermissions } from '../services/notifications';
 import { AuthContext } from '../store/AuthContext';
 import { useActiveGroup } from '../store/ActiveGroupContext';
-import { colors, spacing } from '../theme';
+import { colors, radius, spacing, tierColors } from '../theme';
 import type { Tier } from '../mmr/types';
 import { clockShort, goalsChanged, NEW_YEAR, sameRank, type NewYearAnswers } from '../viewmodels/newYear';
 
@@ -41,6 +41,24 @@ function Wash({ tier, on }: { tier: Tier; on: boolean }) {
   useEffect(() => { v.value = withTiming(on ? 1 : 0, { duration: 900 }); }, [on, v]);
   const anim = useAnimatedStyle(() => ({ opacity: v.value }));
   return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, anim]}><RankWash tier={tier} height="62%" /></Animated.View>;
+}
+
+const TIERS = Object.keys(tierColors) as Tier[];
+
+/** Preview only: replay the lock in any rank's color. */
+function RankPicker({ value, onPick, disabled }: { value?: Tier | null; onPick: (t: Tier) => void; disabled: boolean }) {
+  return (
+    <View style={{ opacity: disabled ? 0.4 : 1 }}>
+      <AppText variant="rowSubtitle" color="secondary" style={{ textAlign: 'center' }}>{`Preview: ${value ?? 'no rank'}. Tap a rank to try it.`}</AppText>
+      <View style={styles.ranks}>
+        {TIERS.map((t) => (
+          <Pressable key={t} disabled={disabled} onPress={() => onPick(t)} style={styles.rank} accessibilityRole="button" accessibilityLabel={t} accessibilityState={{ selected: t === value }}>
+            <View style={[styles.swatch, { backgroundColor: tierColors[t].start }, t === value && styles.swatchOn]} />
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
 }
 
 function Segment({ p }: { p: number }) {
@@ -74,6 +92,7 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
   const [scene, setScene] = useState<Scene>('welcome');
   const [turned, setTurned] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [tryTier, setTryTier] = useState<Tier | null>(null); // preview only: see the lock in any rank
   const [saving, setSaving] = useState(false);
   const [sent, setSent] = useState<'no' | 'busy' | 'yes'>('no');
   const notifsSeen = useRef(false);
@@ -164,6 +183,14 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
   }, [save]);
   const hold = useLockHold(onLocked);
   reopen.current = hold.reopen;
+
+  const lockTier = tryTier ?? data?.start?.tier;
+  const tryRank = (t: Tier) => {
+    buzz.pick();
+    setTryTier(t);
+    hold.reopen();
+    go('lock');
+  };
 
   const notNow = () => {
     if (hold.locked || saving) return;
@@ -299,11 +326,11 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
           ...(goals.weight ? [{ name: 'Weigh-ins', value: `${goals.weighIns} a week`, onPress: edit('weight') }] : []),
           { name: 'Reminders', value: l === 'standard' ? clockShort(notifs.settings.reminderTime) : l === 'quiet' ? 'Quiet' : l === 'allin' ? 'All in' : 'Your mix', onPress: edit('frequency') },
         ];
-        body = <LockScene hold={hold} tier={data?.start?.tier} terms={terms} size={dial} sub={full && goalsChanged(was, goals) ? 'Four weeks of the goals you just set.' : 'Four weeks of the goals you picked.'} />;
+        body = <LockScene hold={hold} tier={lockTier} terms={terms} size={dial} sub={full && goalsChanged(was, goals) ? 'Four weeks of the goals you just set.' : 'Four weeks of the goals you picked.'} />;
         break;
       }
       case 'done':
-        body = <DoneScene tier={data?.start?.tier} seats={seats} inLockdown={inLockdown} me={me} size={dial} />;
+        body = <DoneScene tier={lockTier} seats={seats} inLockdown={inLockdown} me={me} size={dial} />;
         break;
     }
   }
@@ -327,7 +354,7 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
       {data?.finish && data.start ? (
         <>
           <Wash tier={data.finish.tier} on={scene === 'season' && drop && !turned} />
-          <Wash tier={data.start.tier} on={(scene === 'season' && (!drop || turned)) || (scene === 'lock' && hold.locked) || scene === 'done'} />
+          <Wash tier={scene === 'season' || !lockTier ? data.start.tier : lockTier} on={(scene === 'season' && (!drop || turned)) || (scene === 'lock' && hold.locked) || scene === 'done'} />
         </>
       ) : null}
       <View style={styles.top}>
@@ -351,6 +378,9 @@ export default function NewYearScreen({ route, navigation }: NativeStackScreenPr
       </ScrollView>
 
       <View style={[styles.foot, { width: inner }]}>
+        {preview && (scene === 'lock' || scene === 'done') ? (
+          <RankPicker value={lockTier} onPick={tryRank} disabled={scene === 'lock' && hold.locked} />
+        ) : null}
         {scene === 'lock' ? (
           <HoldButton hold={hold} width={inner} />
         ) : scene === 'invite' && invites.filled < INVITE_SEATS ? (
@@ -389,5 +419,9 @@ const styles = StyleSheet.create({
   stage: { paddingTop: spacing.lg, paddingBottom: spacing.md, flexGrow: 1 },
   spots: { flexDirection: 'row', alignItems: 'flex-end', gap: 14, marginTop: spacing.lg },
   reward: { marginTop: spacing.xl, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.divider, gap: 2 },
+  ranks: { flexDirection: 'row' },
+  rank: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
+  swatch: { width: 22, height: 22, borderRadius: radius.chip },
+  swatchOn: { borderWidth: 3, borderColor: colors.textPrimary, width: 30, height: 30 },
   foot: { paddingTop: spacing.md, gap: 10 },
 });
