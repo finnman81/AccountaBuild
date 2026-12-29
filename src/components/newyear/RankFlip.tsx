@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
-import { MetalFace, Sheen } from '../rank/MetalRankCard';
+import { MetalFace } from '../rank/MetalRankCard';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { NEW_YEAR, type RankLite } from '../../viewmodels/newYear';
 import { buzz } from './parts';
@@ -49,9 +49,7 @@ export default function RankFlip({ finish, start, width, turned, onTurn }: {
         <MetalFace {...finish} width={width} label={String(NEW_YEAR.year - 1)} left="Where you finished" />
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, back]}>
-        <MetalFace {...start} width={width} label={String(NEW_YEAR.year)} left="Where you start">
-          <Sheen at={sheen} width={width} tier={start.tier} />
-        </MetalFace>
+        <MetalFace {...start} width={width} label={String(NEW_YEAR.year)} left="Where you start" light={sheen} />
       </Animated.View>
 
     </Pressable>

@@ -33,6 +33,18 @@ const PLATES: Record<Tier, { full: ImageSourcePropType; small: ImageSourcePropTy
   Challenger: { full: require('../../../assets/ranks/challenger.png'), small: require('../../../assets/ranks/challenger-small.png'), tiny: require('../../../assets/ranks/challenger-tiny.png') },
 };
 
+/** The big cut, for the rank card. */
+export const CARD_PLATES: Record<Tier, ImageSourcePropType> = {
+  Iron: require('../../../assets/ranks/iron-card.png'),
+  Bronze: require('../../../assets/ranks/bronze-card.png'),
+  Silver: require('../../../assets/ranks/silver-card.png'),
+  Gold: require('../../../assets/ranks/gold-card.png'),
+  Platinum: require('../../../assets/ranks/plat-card.png'),
+  Diamond: require('../../../assets/ranks/diamond-card.png'),
+  Master: require('../../../assets/ranks/master-card.png'),
+  Challenger: require('../../../assets/ranks/challenger-card.png'),
+};
+
 /** The rank as a weight plate: the metal is the tier, the pips are the division. */
 export default function RankEmblem({ tier, size = 66, division = null, showPips, inline = false }: Props) {
   const cut = size <= TINY_TO ? 'tiny' : inline || size < LETTERED_FROM ? 'small' : 'full';

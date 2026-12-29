@@ -3,6 +3,7 @@
     py scripts/export-rank-plates.py [marketing folder]
 
 Three cuts of each plate, so no size carries lettering it cannot show:
+  <tier>-card.png   200 dp  the stamped plate on the rank card (3x only)
   <tier>.png        108 dp  the stamped plate, shrunk from marketing/ranks/
   <tier>-small.png   48 dp  same metal and light, no lettering, heavier rim and hub
   <tier>-tiny.png    18 dp  the same again, heavier still, for text-height marks
@@ -61,9 +62,9 @@ def simple(key, inner, outer, hub, hole, gain):
     return Image.fromarray(a, "RGBA")
 
 
-def save(im, name, dp):
+def save(im, name, dp, scales=(1, 2, 3)):
     pre = im.convert("RGBa")  # premultiplied: the color under clear pixels must not bleed in
-    for scale in (1, 2, 3):
+    for scale in scales:
         px = dp * scale
         small = pre.resize((px, px), Image.LANCZOS).convert("RGBA")
         small.save(OUT / f"{name}{'' if scale == 1 else f'@{scale}x'}.png", optimize=True)
@@ -72,7 +73,9 @@ def save(im, name, dp):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for key in E.TIERS:
-        save(trim_edge(Image.open(MARKETING / "ranks" / f"{key}.png").convert("RGBA")), key, 108)
+        art = trim_edge(Image.open(MARKETING / "ranks" / f"{key}.png").convert("RGBA"))
+        save(art, key, 108)
+        save(art, f"{key}-card", 200, (3,))
         for cut, (dp, *shape) in CUTS.items():
             save(trim_edge(simple(key, *shape)), f"{key}-{cut}", dp)
     print(f"{sum(f.stat().st_size for f in OUT.glob('*.png')) / 1024:.0f} KB in {OUT}")

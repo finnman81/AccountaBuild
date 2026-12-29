@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -12,9 +12,10 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Ellipse, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import AppText from '../ui/AppText';
+import { CARD_PLATES } from '../ui/RankEmblem';
 import type { Tier } from '../../mmr/types';
 import { radius, tierMetal } from '../../theme';
 import { display, inter } from '../../theme/fonts';
@@ -32,12 +33,18 @@ export type MetalRankCardProps = {
   right?: string | null;
 };
 
-/** The face: brushed tier metal with the rank struck into it. No motion, so a share image can use it. */
-export function MetalFace({ tier, division, width, label, left, right, children }: MetalRankCardProps & { children?: React.ReactNode }) {
+/**
+ * The face: tier metal with the rank's plate on it. `light` runs the sheen from -1
+ * to 1; without it nothing moves, so a share image can use it.
+ */
+export function MetalFace({ tier, division, width, label, left, right, light }: MetalRankCardProps & { light?: SharedValue<number> }) {
   const id = `metal${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const tc = tierMetal[tier];
   const height = Math.round(width * 1.25);
   const pad = Math.round(width * 0.075);
+  const plate = Math.round(width * 0.61);
+  const hole = plate * 0.112;
+  const plateTop = Math.round(width * 0.165);
   const ink = { color: tc.numeral };
   const small = { ...ink, fontFamily: inter.semibold, fontSize: 13 };
   return (
@@ -49,21 +56,30 @@ export function MetalFace({ tier, division, width, label, left, right, children 
             <Stop offset="0.55" stopColor={tc.end} />
             <Stop offset="1" stopColor={tc.start} />
           </LinearGradient>
+          <RadialGradient id={`${id}s`} cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop offset="0.86" stopColor="black" stopOpacity={0.5} />
+            <Stop offset="1" stopColor="black" stopOpacity={0} />
+          </RadialGradient>
         </Defs>
         <Rect width={width} height={height} fill={`url(#${id})`} />
+        <Ellipse cx={width / 2} cy={plateTop + plate * 0.535} rx={plate * 0.525} ry={plate * 0.525} fill={`url(#${id}s)`} />
       </Svg>
-      {children}
+      {light ? <Sheen at={light} width={width} height={height} strength={tier === 'Challenger' ? 0.2 : 0.6 /* full strength turns black metal gray */} /> : null}
+      {/* The plate sits above the card's light and takes a thinner glint of its own, or the light fogs it. */}
+      <View style={[styles.plate, { left: (width - plate) / 2, top: plateTop, width: plate, height: plate, borderRadius: plate / 2 }]}>
+        <Image source={CARD_PLATES[tier]} fadeDuration={0} style={{ width: plate, height: plate }} />
+        {light ? <Sheen at={light} width={plate} height={plate} strength={0.26} /> : null}
+        {/* The hole is in the plate's shade. */}
+        <View style={[styles.hole, { width: hole, height: hole, borderRadius: hole / 2, left: (plate - hole) / 2, top: (plate - hole) / 2 }]} />
+      </View>
       <View style={[styles.face, { padding: pad }]}>
         <View style={styles.row}>
           <AppText style={small}>AccountaBuild</AppText>
           {label ? <AppText style={[small, styles.label]} numberOfLines={1}>{label}</AppText> : null}
         </View>
         <View>
-          {division ? (
-            <AppText style={[styles.division, ink, { fontSize: width * 0.56, lineHeight: width * 0.54 }]}>{ROMAN[division]}</AppText>
-          ) : null}
-          <AppText style={[styles.tier, ink, { fontSize: width * 0.26, lineHeight: width * 0.27 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
-            {tier}
+          <AppText style={[styles.tier, ink, { fontSize: width * 0.21, lineHeight: width * 0.22 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>
+            {division ? `${tier} ${ROMAN[division]}` : tier}
           </AppText>
           {left || right ? (
             <View style={[styles.row, styles.foot, { borderTopColor: tc.numeral }]}>
@@ -78,9 +94,8 @@ export function MetalFace({ tier, division, width, label, left, right, children 
 }
 
 /** A band of light across the metal. `at` runs -1 (off the left) to 1 (off the right). */
-export function Sheen({ at, width, tier }: { at: SharedValue<number>; width: number; tier: Tier }) {
+function Sheen({ at, width, height, strength }: { at: SharedValue<number>; width: number; height: number; strength: number }) {
   const id = `sheen${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const height = Math.round(width * 1.25);
   const band = width * 0.9;
   const style = useAnimatedStyle(() => ({
     transform: [{ translateX: interpolate(at.value, [-1, 1], [-band * 1.3, width + band * 0.3]) }, { rotate: '14deg' }],
@@ -91,7 +106,7 @@ export function Sheen({ at, width, tier }: { at: SharedValue<number>; width: num
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
             <Stop offset="0" stopColor="white" stopOpacity={0} />
-            <Stop offset="0.5" stopColor="white" stopOpacity={tier === 'Challenger' ? 0.2 : 0.6 /* full strength turns black metal gray */} />
+            <Stop offset="0.5" stopColor="white" stopOpacity={strength} />
             <Stop offset="1" stopColor="white" stopOpacity={0} />
           </LinearGradient>
         </Defs>
@@ -148,18 +163,17 @@ function TiltingCard(face: MetalRankCardProps) {
 
   return (
     <Animated.View style={tilt}>
-      <MetalFace {...face}>
-        <Sheen at={light} width={face.width} tier={face.tier} />
-      </MetalFace>
+      <MetalFace {...face} light={light} />
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   face: { flex: 1, justifyContent: 'space-between' },
+  plate: { position: 'absolute', overflow: 'hidden' },
+  hole: { position: 'absolute', backgroundColor: 'rgba(0,0,0,0.78)' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   label: { flexShrink: 1, marginLeft: 16, textAlign: 'right' },
-  division: { fontFamily: display.extrabold, letterSpacing: -2, includeFontPadding: false, opacity: 0.92 },
   tier: { fontFamily: display.extrabold, textTransform: 'uppercase', includeFontPadding: false },
   foot: { borderTopWidth: StyleSheet.hairlineWidth * 2, marginTop: 10, paddingTop: 10 },
   stat: { fontFamily: display.bold, fontSize: 19, textTransform: 'uppercase' },
