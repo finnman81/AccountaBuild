@@ -1,106 +1,56 @@
 import React from 'react';
-import { View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg';
+import { Image, View, type ImageSourcePropType } from 'react-native';
 
-import type { Tier } from '../../mmr/types';
+import type { Division, Tier } from '../../mmr/types';
 import { colors, tierColors } from '../../theme/colors';
-import { emblemShadow } from '../../theme/shadows';
-
-type Division = 1 | 2 | 3 | 4;
 
 type Props = {
   tier: Tier;
-  /** Bounding-box size in dp. Common: 66 (profile hero), 104 (rank-up), 34 (Today row). */
+  /** Plate diameter in dp. Common: 104 (rank-up), 54 (week review), 34 (Today row), 12 (beside text). */
   size?: number;
-  /** 1 = I (top of tier) … 4 = IV (bottom). Master/Challenger have no divisions. */
+  /** 1 = I (top of tier) … 4 = IV (bottom). Drawn as pips only: put the numeral in the text beside it. */
   division?: Division | null;
-  /** Division pips below the emblem. Defaults to on when a division is present. */
+  /** Division pips below the plate. Defaults to on when a division is present. */
   showPips?: boolean;
-  /** Small plain diamond for inline use (leaderboards, chips): no numeral, no pips. */
+  /** Plain plate for use beside text (leaderboards, chips): no lettering, no pips. */
   inline?: boolean;
 };
 
-const ROMAN: Record<Division, string> = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' };
+/** Below this the stamped rank name can't be read. */
+const LETTERED_FROM = 48;
+/** Up to this the plate gets its heaviest rim and hub. */
+const TINY_TO = 20;
 
-/**
- * "Faceted diamond" rank emblem — a 45°-rotated rounded square with a tier
- * gradient, a reversed inner facet, the division numeral, and division pips.
- * Replaces the legacy PNG badge art. Drawn entirely in SVG/vector.
- */
+// Drawn by scripts/export-rank-plates.py from the same art as the videos.
+const PLATES: Record<Tier, { full: ImageSourcePropType; small: ImageSourcePropType; tiny: ImageSourcePropType }> = {
+  Iron: { full: require('../../../assets/ranks/iron.png'), small: require('../../../assets/ranks/iron-small.png'), tiny: require('../../../assets/ranks/iron-tiny.png') },
+  Bronze: { full: require('../../../assets/ranks/bronze.png'), small: require('../../../assets/ranks/bronze-small.png'), tiny: require('../../../assets/ranks/bronze-tiny.png') },
+  Silver: { full: require('../../../assets/ranks/silver.png'), small: require('../../../assets/ranks/silver-small.png'), tiny: require('../../../assets/ranks/silver-tiny.png') },
+  Gold: { full: require('../../../assets/ranks/gold.png'), small: require('../../../assets/ranks/gold-small.png'), tiny: require('../../../assets/ranks/gold-tiny.png') },
+  Platinum: { full: require('../../../assets/ranks/plat.png'), small: require('../../../assets/ranks/plat-small.png'), tiny: require('../../../assets/ranks/plat-tiny.png') },
+  Diamond: { full: require('../../../assets/ranks/diamond.png'), small: require('../../../assets/ranks/diamond-small.png'), tiny: require('../../../assets/ranks/diamond-tiny.png') },
+  Master: { full: require('../../../assets/ranks/master.png'), small: require('../../../assets/ranks/master-small.png'), tiny: require('../../../assets/ranks/master-tiny.png') },
+  Challenger: { full: require('../../../assets/ranks/challenger.png'), small: require('../../../assets/ranks/challenger-small.png'), tiny: require('../../../assets/ranks/challenger-tiny.png') },
+};
+
+/** The rank as a weight plate: the metal is the tier, the pips are the division. */
 export default function RankEmblem({ tier, size = 66, division = null, showPips, inline = false }: Props) {
-  const tc = tierColors[tier];
-  const outerId = `re-o-${tier}`;
-  const innerId = `re-i-${tier}`;
+  const cut = size <= TINY_TO ? 'tiny' : inline || size < LETTERED_FROM ? 'small' : 'full';
+  // fadeDuration: Android fades images in by default, which reads as a flicker in lists.
+  const plate = <Image source={PLATES[tier][cut]} style={{ width: size, height: size }} fadeDuration={0} />;
 
-  if (inline) {
-    return (
-      <Svg width={size} height={size} viewBox="0 0 100 100">
-        <Defs>
-          <LinearGradient id={outerId} x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={tc.start} />
-            <Stop offset="1" stopColor={tc.end} />
-          </LinearGradient>
-        </Defs>
-        <Rect x={22} y={22} width={56} height={56} rx={12} fill={`url(#${outerId})`} transform="rotate(45 50 50)" />
-      </Svg>
-    );
-  }
+  if (inline || division == null || showPips === false) return plate;
 
-  const pipsVisible = (showPips ?? division != null) && division != null;
-  const pip = Math.max(6, Math.round(size * 0.14));
-  const filled = division != null ? 5 - division : 0; // I → 4 pips, IV → 1 pip
-
+  const pip = Math.max(5, Math.round(size * 0.09));
+  const filled = 5 - division; // I → 4 pips, IV → 1 pip
   return (
     <View style={{ alignItems: 'center' }}>
-      <View style={[{ width: size, height: size }, emblemShadow(tc.end)]}>
-        <Svg width={size} height={size} viewBox="0 0 100 100">
-          <Defs>
-            <LinearGradient id={outerId} x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={tc.start} />
-              <Stop offset="1" stopColor={tc.end} />
-            </LinearGradient>
-            <LinearGradient id={innerId} x1="1" y1="1" x2="0" y2="0">
-              <Stop offset="0" stopColor={tc.start} />
-              <Stop offset="1" stopColor={tc.end} />
-            </LinearGradient>
-          </Defs>
-          {/* Outer faceted diamond with a subtle top highlight edge. */}
-          <Rect
-            x={16}
-            y={16}
-            width={68}
-            height={68}
-            rx={14.3}
-            fill={`url(#${outerId})`}
-            stroke="rgba(255,255,255,0.28)"
-            strokeWidth={1.4}
-            transform="rotate(45 50 50)"
-          />
-          {/* Reversed inner facet. */}
-          <Rect x={26.2} y={26.2} width={47.6} height={47.6} rx={6.4} fill={`url(#${innerId})`} opacity={0.92} transform="rotate(45 50 50)" />
-          {division != null && (
-            <SvgText x={50} y={50} dy={12} fontSize={34} fontWeight="800" fill={tc.numeral} textAnchor="middle">
-              {ROMAN[division]}
-            </SvgText>
-          )}
-        </Svg>
+      {plate}
+      <View style={{ flexDirection: 'row', gap: pip, marginTop: Math.max(6, Math.round(size * 0.12)) }}>
+        {[0, 1, 2, 3].map((i) => (
+          <View key={i} style={{ width: pip, height: pip, borderRadius: pip / 2, backgroundColor: i < filled ? tierColors[tier].start : colors.ringNotLogged }} />
+        ))}
       </View>
-      {pipsVisible && (
-        <View style={{ flexDirection: 'row', gap: Math.max(3, Math.round(size * 0.06)), marginTop: Math.max(6, Math.round(size * 0.12)) }}>
-          {[0, 1, 2, 3].map((i) => (
-            <View
-              key={i}
-              style={{
-                width: pip,
-                height: pip,
-                borderRadius: 2,
-                transform: [{ rotate: '45deg' }],
-                backgroundColor: i < filled ? tc.start : colors.ringNotLogged,
-              }}
-            />
-          ))}
-        </View>
-      )}
     </View>
   );
 }

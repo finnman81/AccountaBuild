@@ -1,4 +1,4 @@
-import { Platform, ViewStyle } from 'react-native';
+import { Platform } from 'react-native';
 
 /**
  * Shadow tokens ("Midnight Blue"). Keep shadows purposeful.
@@ -21,16 +21,3 @@ export const primaryButtonShadow = {
   shadowOffset: { width: 0, height: 8 },
   ...(Platform.OS === 'android' && { elevation: 8 }),
 } as const;
-
-/**
- * Colored glow used behind the rank emblem: 0 10px 26px <tierColor@0.3>.
- */
-export function emblemShadow(tierColor: string): ViewStyle {
-  return {
-    shadowColor: tierColor,
-    shadowOpacity: 0.3,
-    shadowRadius: 26,
-    shadowOffset: { width: 0, height: 10 },
-    ...(Platform.OS === 'android' && { elevation: 10 }),
-  };
-}

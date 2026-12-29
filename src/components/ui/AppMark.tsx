@@ -14,8 +14,7 @@ type Props = {
 
 /**
  * The AccountaBuild app logo: a 45°-rotated rounded square with a blue gradient
- * and a centered (upright) glyph. Same faceted-diamond language as RankEmblem,
- * but the brand-blue app mark used on Welcome / Sign-in. Drawn in SVG + a Paper
+ * and a centered (upright) glyph, used on Welcome / Sign-in. Drawn in SVG + a Paper
  * icon overlay so the glyph stays upright while the tile is rotated.
  */
 export default function AppMark({ size = 84, glyph = 'dumbbell' }: Props) {

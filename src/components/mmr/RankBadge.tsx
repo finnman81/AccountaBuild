@@ -5,9 +5,8 @@ import type { Tier } from '../../mmr/types';
 import RankEmblem from '../ui/RankEmblem';
 
 /**
- * Legacy rank badge shim. The old PNG fantasy-badge art is retired — every
- * remaining RankBadge usage now renders the Midnight Blue faceted-diamond
- * RankEmblem (no division numeral/pips at this call level).
+ * Legacy shim: the rank plate in a fixed box, without division pips.
+ * New code should use RankEmblem.
  */
 export default function RankBadge({ tier, size = 44 }: { tier: Tier; size?: number }) {
   return (
