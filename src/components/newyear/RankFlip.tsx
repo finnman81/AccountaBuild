@@ -50,7 +50,7 @@ export default function RankFlip({ finish, start, width, turned, onTurn }: {
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, back]}>
         <MetalFace {...start} width={width} label={String(NEW_YEAR.year)} left="Where you start">
-          <Sheen at={sheen} width={width} />
+          <Sheen at={sheen} width={width} tier={start.tier} />
         </MetalFace>
       </Animated.View>
 

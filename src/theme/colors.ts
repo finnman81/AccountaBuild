@@ -59,8 +59,8 @@ export const colors = {
 } as const;
 
 /**
- * Tier emblem gradient stops (135°). Iron is nearly flat; the rest are two-stop.
- * `numeral` is the dark tier-tinted color used for the division numeral (I–IV).
+ * The color of each rank. `start` is the bright one (marks, pips, the ladder),
+ * `end` the deep one (the page wash), `numeral` is ink on the rank card.
  */
 export const tierColors: Record<Tier, { start: string; end: string; numeral: string }> = {
   Iron: { start: '#9A9A96', end: '#75756F', numeral: '#22221F' },
@@ -70,5 +70,12 @@ export const tierColors: Record<Tier, { start: string; end: string; numeral: str
   Platinum: { start: '#8FE8D4', end: '#4DB3A0', numeral: '#0C2E28' },
   Diamond: { start: '#7FB8FF', end: '#3E6FD6', numeral: '#0A1E42' },
   Master: { start: '#C9A6FF', end: '#8B5CD6', numeral: '#22103F' },
-  Challenger: { start: '#5EA3FF', end: '#2F6FD6', numeral: '#08183A' },
+  // Black and gold, like its plate. Redder than Gold, so the two never read as one rank.
+  Challenger: { start: '#E8A020', end: '#A86A08', numeral: '#E9B542' },
+};
+
+/** The rank card's metal. Challenger's is black: a black page wash or mark would not show, so only the card is. */
+export const tierMetal: typeof tierColors = {
+  ...tierColors,
+  Challenger: { start: '#34333A', end: '#101014', numeral: '#E9B542' },
 };

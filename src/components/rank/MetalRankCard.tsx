@@ -16,7 +16,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import AppText from '../ui/AppText';
 import type { Tier } from '../../mmr/types';
-import { radius, tierColors } from '../../theme';
+import { radius, tierMetal } from '../../theme';
 import { display, inter } from '../../theme/fonts';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
@@ -35,7 +35,7 @@ export type MetalRankCardProps = {
 /** The face: brushed tier metal with the rank struck into it. No motion, so a share image can use it. */
 export function MetalFace({ tier, division, width, label, left, right, children }: MetalRankCardProps & { children?: React.ReactNode }) {
   const id = `metal${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const tc = tierColors[tier];
+  const tc = tierMetal[tier];
   const height = Math.round(width * 1.25);
   const pad = Math.round(width * 0.075);
   const ink = { color: tc.numeral };
@@ -78,7 +78,7 @@ export function MetalFace({ tier, division, width, label, left, right, children 
 }
 
 /** A band of light across the metal. `at` runs -1 (off the left) to 1 (off the right). */
-export function Sheen({ at, width }: { at: SharedValue<number>; width: number }) {
+export function Sheen({ at, width, tier }: { at: SharedValue<number>; width: number; tier: Tier }) {
   const id = `sheen${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const height = Math.round(width * 1.25);
   const band = width * 0.9;
@@ -91,7 +91,7 @@ export function Sheen({ at, width }: { at: SharedValue<number>; width: number })
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
             <Stop offset="0" stopColor="white" stopOpacity={0} />
-            <Stop offset="0.5" stopColor="white" stopOpacity={0.6} />
+            <Stop offset="0.5" stopColor="white" stopOpacity={tier === 'Challenger' ? 0.2 : 0.6 /* full strength turns black metal gray */} />
             <Stop offset="1" stopColor="white" stopOpacity={0} />
           </LinearGradient>
         </Defs>
@@ -149,7 +149,7 @@ function TiltingCard(face: MetalRankCardProps) {
   return (
     <Animated.View style={tilt}>
       <MetalFace {...face}>
-        <Sheen at={light} width={face.width} />
+        <Sheen at={light} width={face.width} tier={face.tier} />
       </MetalFace>
     </Animated.View>
   );
