@@ -3,13 +3,14 @@
     py scripts/export-rank-plates.py [marketing folder]
 
 Three cuts of each plate, so no size carries lettering it cannot show:
-  <tier>-card.png   200 dp  the stamped plate on the rank card (3x only)
+  <tier>-card.png   196 dp  the stamped plate on the rank card (3x only)
   <tier>.png        108 dp  the stamped plate, shrunk from marketing/ranks/
   <tier>-small.png   48 dp  same metal and light, no lettering, heavier rim and hub
   <tier>-tiny.png    18 dp  the same again, heavier still, for text-height marks
 The simplified cuts are drawn with marketing/emblems.py, so they match the videos.
 """
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -70,14 +71,22 @@ def save(im, name, dp, scales=(1, 2, 3)):
         small.save(OUT / f"{name}{'' if scale == 1 else f'@{scale}x'}.png", optimize=True)
 
 
+def shrink_cards():
+    """Cut the big plates to a dithered 256-color palette: a third of the size, same look."""
+    js = """const sharp=require('sharp'),fs=require('fs');(async()=>{for(const f of process.argv.slice(1)){
+      const b=await sharp(f).png({palette:true,quality:95,effort:10,dither:1}).toBuffer();fs.writeFileSync(f,b)}})()"""
+    subprocess.run(["node", "-e", js, *map(str, OUT.glob("*-card@3x.png"))], cwd=REPO, check=True)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for key in E.TIERS:
         art = trim_edge(Image.open(MARKETING / "ranks" / f"{key}.png").convert("RGBA"))
         save(art, key, 108)
-        save(art, f"{key}-card", 200, (3,))
+        save(art, f"{key}-card", 196, (3,))
         for cut, (dp, *shape) in CUTS.items():
             save(trim_edge(simple(key, *shape)), f"{key}-{cut}", dp)
+    shrink_cards()
     print(f"{sum(f.stat().st_size for f in OUT.glob('*.png')) / 1024:.0f} KB in {OUT}")
 
 

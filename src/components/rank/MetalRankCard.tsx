@@ -22,6 +22,9 @@ import { display, inter } from '../../theme/fonts';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 
+/** The bottom row: rule, padding and one line of text. */
+const FOOT = 46;
+
 export type MetalRankCardProps = {
   tier: Tier;
   division?: number | null;
@@ -37,14 +40,16 @@ export type MetalRankCardProps = {
  * The face: tier metal with the rank's plate on it. `light` runs the sheen from -1
  * to 1; without it nothing moves, so a share image can use it.
  */
-export function MetalFace({ tier, division, width, label, left, right, light }: MetalRankCardProps & { light?: SharedValue<number> }) {
+export function MetalFace({ tier, division, width, label, left, right, light, onPlateLoad }: MetalRankCardProps & { light?: SharedValue<number>; onPlateLoad?: () => void }) {
   const id = `metal${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const tc = tierMetal[tier];
   const height = Math.round(width * 1.25);
   const pad = Math.round(width * 0.075);
-  const plate = Math.round(width * 0.61);
+  const plateTop = Math.max(Math.round(width * 0.165), pad + 20); // clears the top line
+  // The bottom row is a fixed height, so on a small card the plate gives way to it.
+  const below = pad + width * 0.22 + (left || right ? FOOT : 0) + width * 0.035;
+  const plate = Math.round(Math.min(width * 0.61, height - plateTop - below));
   const hole = plate * 0.112;
-  const plateTop = Math.round(width * 0.165);
   const ink = { color: tc.numeral };
   const small = { ...ink, fontFamily: inter.semibold, fontSize: 13 };
   return (
@@ -67,7 +72,7 @@ export function MetalFace({ tier, division, width, label, left, right, light }: 
       {light ? <Sheen at={light} width={width} height={height} strength={tier === 'Challenger' ? 0.2 : 0.6 /* full strength turns black metal gray */} /> : null}
       {/* The plate sits above the card's light and takes a thinner glint of its own, or the light fogs it. */}
       <View style={[styles.plate, { left: (width - plate) / 2, top: plateTop, width: plate, height: plate, borderRadius: plate / 2 }]}>
-        <Image source={CARD_PLATES[tier]} fadeDuration={0} style={{ width: plate, height: plate }} />
+        <Image source={CARD_PLATES[tier]} onLoadEnd={onPlateLoad} fadeDuration={0} style={{ width: plate, height: plate }} />
         {light ? <Sheen at={light} width={plate} height={plate} strength={0.26} /> : null}
         {/* The hole is in the plate's shade. */}
         <View style={[styles.hole, { width: hole, height: hole, borderRadius: hole / 2, left: (plate - hole) / 2, top: (plate - hole) / 2 }]} />

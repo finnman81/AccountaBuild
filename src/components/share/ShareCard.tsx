@@ -44,6 +44,7 @@ const H = 640; // snapshots at device scale: 1080x1920 on a 3x phone
 const ShareCardHost = forwardRef<ShareCardHandle>(function ShareCardHost(_props, ref) {
   const viewRef = useRef<View>(null);
   const [moment, setMoment] = useState<ShareMoment | null>(null);
+  const plateLoaded = useRef<(() => void) | null>(null);
   const uid = useContext(AuthContext).user?.uid;
   const [myTier, setMyTier] = useState<Tier | null>(null);
   useEffect(() => {
@@ -55,7 +56,13 @@ const ShareCardHost = forwardRef<ShareCardHandle>(function ShareCardHost(_props,
   }, [uid]);
 
   const share = useCallback(async (m: ShareMoment, message: string) => {
+    // The rank plate is a picture and loads late; a snapshot before that has a hole in the card.
+    // The timeout covers a second share of the same card, where it is already loaded.
+    const plate = m.rank && Platform.OS === 'ios'
+      ? new Promise<void>((r) => { plateLoaded.current = r; setTimeout(r, 800); })
+      : null;
     setMoment(m);
+    await plate;
     // Two frames: one to commit the new content, one for layout.
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     let shared = false;
@@ -82,7 +89,7 @@ const ShareCardHost = forwardRef<ShareCardHandle>(function ShareCardHost(_props,
     // Off-screen but mounted: the snapshot needs a real, laid-out view.
     <View pointerEvents="none" style={styles.offscreen}>
       <View ref={viewRef} collapsable={false}>
-        <ShareCardView moment={moment} myTier={myTier} />
+        <ShareCardView moment={moment} myTier={myTier} onPlateLoad={() => plateLoaded.current?.()} />
       </View>
     </View>
   );
@@ -95,7 +102,7 @@ export default ShareCardHost;
  * on one left edge, hairlines in place of boxes. A rank moment shows the same
  * metal card the app hands them.
  */
-export function ShareCardView({ moment, myTier = null }: { moment: ShareMoment | null; myTier?: Tier | null }) {
+export function ShareCardView({ moment, myTier = null, onPlateLoad }: { moment: ShareMoment | null; myTier?: Tier | null; onPlateLoad?: () => void }) {
   const stats = moment?.stats?.slice(0, 3) ?? [];
   const tier = moment?.rank?.tier ?? moment?.tier ?? myTier;
   return (
@@ -114,7 +121,7 @@ export function ShareCardView({ moment, myTier = null }: { moment: ShareMoment |
           {moment.rank ? (
             <View>
               <View style={styles.metal}>
-                <MetalFace tier={moment.rank.tier} division={moment.rank.division} width={232} label={null} left={moment.eyebrow} />
+                <MetalFace tier={moment.rank.tier} division={moment.rank.division} width={232} label={null} left={moment.eyebrow} onPlateLoad={onPlateLoad} />
               </View>
               {moment.title ? <AppText style={styles.title} numberOfLines={2}>{moment.title}</AppText> : null}
               {moment.sub ? <AppText style={styles.sub} numberOfLines={2}>{moment.sub}</AppText> : null}
