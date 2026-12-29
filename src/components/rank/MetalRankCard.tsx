@@ -71,8 +71,9 @@ export function MetalFace({ tier, division, width, label, left, right, light, on
       </Svg>
       {light ? <Sheen at={light} width={width} height={height} strength={tier === 'Challenger' ? 0.2 : 0.6 /* full strength turns black metal gray */} /> : null}
       {/* The plate sits above the card's light and takes a thinner glint of its own, or the light fogs it. */}
+      {/* Outside the round clip, which would cut the corners off. */}
+      <Image source={CARD_PLATES[tier]} onLoadEnd={onPlateLoad} fadeDuration={0} style={{ position: 'absolute', left: (width - plate) / 2, top: plateTop, width: plate, height: plate }} />
       <View style={[styles.plate, { left: (width - plate) / 2, top: plateTop, width: plate, height: plate, borderRadius: plate / 2 }]}>
-        <Image source={CARD_PLATES[tier]} onLoadEnd={onPlateLoad} fadeDuration={0} style={{ width: plate, height: plate }} />
         {light ? <Sheen at={light} width={plate} height={plate} strength={0.26} /> : null}
         {/* The hole is in the plate's shade. */}
         <View style={[styles.hole, { width: hole, height: hole, borderRadius: hole / 2, left: (plate - hole) / 2, top: (plate - hole) / 2 }]} />
