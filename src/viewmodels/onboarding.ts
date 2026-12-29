@@ -63,12 +63,12 @@ export function fourWeeksFrom(today: string): FourWeeks {
 
 export type OnboardingScene =
   | 'hello' | 'friend' | 'intent' | 'ranks' | 'workouts' | 'rule' | 'calories' | 'weight' | 'target'
-  | 'group' | 'invite' | 'frequency' | 'when' | 'voice' | 'promise' | 'lock' | 'first';
+  | 'group' | 'invite' | 'findable' | 'frequency' | 'when' | 'voice' | 'promise' | 'lock' | 'first';
 
 /** Saved as onboarding.lastStep, so the funnel shows where people stop. */
 export const STEP: Record<OnboardingScene, number> = {
   hello: 1, friend: 2, intent: 3, ranks: 4, workouts: 5, rule: 6, calories: 7, weight: 8, target: 9,
-  group: 10, invite: 11, frequency: 12, when: 13, voice: 14, promise: 15, lock: 16, first: 17,
+  group: 10, invite: 11, findable: 12, frequency: 13, when: 14, voice: 15, promise: 16, lock: 17, first: 18,
 };
 
 export function onboardingScenes(p: {
@@ -82,6 +82,8 @@ export function onboardingScenes(p: {
   invited?: boolean;
   /** They said yes to it: they join when their goals are saved, so no group question. */
   coming?: boolean;
+  /** This phone's build can look for friends (services/friends.ts). */
+  canFind?: boolean;
 }): OnboardingScene[] {
   return [
     'hello',
@@ -92,6 +94,7 @@ export function onboardingScenes(p: {
     ...(p.goals.weight ? (['target'] as const) : []),
     ...(p.hadGroup || p.coming ? [] : (['group'] as const)),
     ...(p.inGroup ? (['invite'] as const) : []),
+    ...(p.canFind ? (['findable'] as const) : []),
     'frequency',
     ...(p.level === 'standard' ? (['when'] as const) : []),
     // Quiet with no group: no reminders to voice, and nobody to nudge.

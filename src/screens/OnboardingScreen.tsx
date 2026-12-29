@@ -23,6 +23,7 @@ import { useJanuarySeats } from '../hooks/useJanuarySeats';
 import { STARTING_DIVISION, STARTING_TIER } from '../mmr/constants';
 import { DEFAULT_TZ, yyyyMmDdInTz } from '../mmr/time';
 import { navigationRef } from '../navigation/navigationRef';
+import { canFindFriends, setFindable } from '../services/friends';
 import { createGroup, inviteCodeOf, joinGroupByCode } from '../services/groups';
 import { androidHealthPromptSafe, requestHealthPermissions } from '../services/health/healthService';
 import { updateHealthSettings } from '../services/healthSettings';
@@ -43,7 +44,7 @@ import { fourWeeksFrom, modeOf, onboardingScenes, startingAnswers, type Intent, 
 
 const SECTION: Record<Scene, number> = {
   hello: 0, friend: 0, intent: 0, ranks: 0, workouts: 1, rule: 1, calories: 1, weight: 1, target: 1,
-  group: 2, invite: 2, frequency: 3, when: 3, voice: 3, promise: 4, lock: 4, first: 4,
+  group: 2, invite: 2, findable: 2, frequency: 3, when: 3, voice: 3, promise: 4, lock: 4, first: 4,
 };
 const SAVE_TIMEOUT_MS = 12_000;
 const HEALTH = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
@@ -183,9 +184,10 @@ export default function OnboardingScreen({ onExit, invited }: { onExit?: () => v
   // under them the moment the join lands.
   const hadGroup = !preview && !joined && groups.length > 0 && scene !== 'group';
 
+  const canFind = useMemo(canFindFriends, []);
   const scenes = useMemo<Scene[]>(
-    () => onboardingScenes({ goals: d?.goals ?? startingAnswers(null), level: d ? levelOf(d.notifs) : 'standard', hadGroup: hadGroup || (!!joined && scene !== 'group'), inGroup: !!joined || hadGroup, invited: (!!d?.invite && !joined) || scene === 'friend', coming: !!d?.coming && !joined && scene !== 'group' }),
-    [d, hadGroup, joined, scene],
+    () => onboardingScenes({ goals: d?.goals ?? startingAnswers(null), level: d ? levelOf(d.notifs) : 'standard', hadGroup: hadGroup || (!!joined && scene !== 'group'), inGroup: !!joined || hadGroup, invited: (!!d?.invite && !joined) || scene === 'friend', coming: !!d?.coming && !joined && scene !== 'group', canFind }),
+    [canFind, d, hadGroup, joined, scene],
   );
   const at = scenes.indexOf(scene);
 
@@ -372,6 +374,24 @@ export default function OnboardingScreen({ onExit, invited }: { onExit?: () => v
     void Clipboard.hasStringAsync().then(setCanPaste).catch(() => {});
   }, [scene, mode]);
 
+  // Being found is their call: only the button turns it on, and the number is optional.
+  const [phone, setPhone] = useState('');
+  const beFound = async () => {
+    if (busy) return;
+    buzz.tap();
+    if (preview) return go(following());
+    setError(null);
+    setBusy(true);
+    try {
+      await setFindable(true, phone);
+      go(following());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "That didn't save. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // ── Lock ──
   const allGroups = [...new Set([...groups.map((g) => g.groupId), ...(joined ? [joined.groupId] : [])])];
   const finish = async (locked: boolean) => {
@@ -513,6 +533,11 @@ export default function OnboardingScreen({ onExit, invited }: { onExit?: () => v
         </InviteScene>
       );
       break;
+    case 'findable':
+      body = (
+        <EntryScene title="Let your friends find you" sub="Friends who have your number or email see your name, photo and groups, and can ask to join. Nobody sees the number." error={error} value={phone} onChangeText={(t) => { setError(null); setPhone(t); }} keyboardType="phone-pad" textContentType="telephoneNumber" autoComplete="tel" placeholder="Your number" accessibilityLabel="Your phone number, optional" editable={!busy} autoFocus={false} />
+      );
+      break;
     case 'frequency': body = <FrequencyScene {...nq} names={seats.map((s) => s.name).filter((x) => x !== 'Teammate')} />; cta = level === 'quiet' ? 'Go quiet' : level === 'allin' ? 'Go all in' : 'Go standard'; break;
     case 'when': body = <WhenScene {...nq} usual={null} />; cta = `Set ${clockShort(notifs.settings.reminderTime)}`; break;
     case 'voice': body = <VoiceScene {...nq} hasGroup={!!groupId} />; break;
@@ -598,6 +623,13 @@ export default function OnboardingScreen({ onExit, invited }: { onExit?: () => v
               <PrimaryButton onPress={() => { buzz.tap(); void pickPeople(); }}>{opensContacts ? (filled ? `Pick friend ${filled + 1} of ${INVITE_SEATS}` : 'Open my contacts') : filled ? `Text friend ${filled + 1} of ${INVITE_SEATS}` : 'Text a friend'}</PrimaryButton>
               <Pressable onPress={leaveSeats} disabled={busy} hitSlop={8} style={styles.quiet} accessibilityRole="button">
                 <AppText variant="rowTitle" color="secondary">{leaving === 'asking' ? 'Leave them empty' : "I'll do it later"}</AppText>
+              </Pressable>
+            </>
+          ) : scene === 'findable' ? (
+            <>
+              <PrimaryButton onPress={() => void beFound()} loading={busy} disabled={busy}>{phone.trim() ? 'Let friends find me' : 'Let them find me by email'}</PrimaryButton>
+              <Pressable onPress={() => void next()} disabled={busy} hitSlop={8} style={styles.quiet} accessibilityRole="button">
+                <AppText variant="rowTitle" color="secondary">Not now</AppText>
               </Pressable>
             </>
           ) : scene === 'first' ? (

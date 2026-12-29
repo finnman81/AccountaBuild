@@ -191,8 +191,8 @@ export function EntryScene({ title, sub, error, onPaste, ...input }: { title: st
       <Title sub={sub}>{title}</Title>
       <Rise i={1} style={{ marginTop: spacing.xl }}>
         <TextInput
-          {...input}
           autoFocus
+          {...input}
           autoCorrect={false}
           placeholderTextColor={colors.textMuted}
           selectionColor={colors.primary}

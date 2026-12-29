@@ -43,8 +43,13 @@ describe('which steps', () => {
     expect(onboardingScenes({ ...base, invited: true })).toContain('group');
     expect(onboardingScenes({ ...base, invited: true, hadGroup: true })).not.toContain('friend');
   });
+  it('offers to be found only where the phone can look', () => {
+    expect(onboardingScenes(base)).not.toContain('findable');
+    const s = onboardingScenes({ ...base, canFind: true, inGroup: true });
+    expect(s[s.indexOf('findable') - 1]).toBe('invite');
+  });
   it('numbers them in order for the funnel', () => {
-    const all = onboardingScenes({ goals: { workouts: true, weight: true }, level: 'standard', hadGroup: false, inGroup: true, invited: true });
-    expect(all.map((s) => STEP[s])).toEqual(Array.from({ length: 17 }, (_, i) => i + 1));
+    const all = onboardingScenes({ goals: { workouts: true, weight: true }, level: 'standard', hadGroup: false, inGroup: true, invited: true, canFind: true });
+    expect(all.map((s) => STEP[s])).toEqual(Array.from({ length: 18 }, (_, i) => i + 1));
   });
 });
