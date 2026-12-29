@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent, type GestureResponderEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent, type GestureResponderEvent, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { Easing, interpolateColor, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 
@@ -186,7 +186,7 @@ export function PushRow({ text, time, i, dark }: { text: string; time?: string; 
   const anim = useAnimatedStyle(() => ({ opacity: v.value, transform: [{ translateY: (v.value - 1) * 14 }, { scale: 0.97 + 0.03 * v.value }] }));
   return (
     <Animated.View style={[styles.push, dark && { backgroundColor: colors.background }, anim]}>
-      <View style={styles.icon}><View style={styles.gem} /></View>
+      <Image source={require('../../../assets/push-icon.png')} fadeDuration={0} style={styles.icon} />
       <AppText variant="cardLabel" color="primary" style={styles.pushText}>{text}</AppText>
       {time ? <AppText variant="rowSubtitle" color="secondary">{time}</AppText> : null}
     </Animated.View>
@@ -205,6 +205,5 @@ const styles = StyleSheet.create({
   axis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm },
   push: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surfaceHero, borderRadius: radius.tile, paddingHorizontal: 13, paddingVertical: 10 },
   pushText: { flex: 1, lineHeight: 18 },
-  icon: { width: 28, height: 28, borderRadius: radius.chip, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  gem: { width: 11, height: 11, borderRadius: 2, backgroundColor: colors.background, transform: [{ rotate: '45deg' }] },
+  icon: { width: 28, height: 28, borderRadius: radius.chip },
 });

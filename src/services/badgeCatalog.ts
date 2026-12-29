@@ -1,3 +1,5 @@
+import type { Tier } from '../mmr/types';
+import { tierColors } from '../theme/colors';
 import { colors } from '../theme';
 
 /**
@@ -30,14 +32,6 @@ const LOOKS: Record<string, BadgeLook> = {
   streakDays150: { emoji: '🌋', tint: '#E86A4A', flavor: '150-day streak' },
   streakDays200: { emoji: '☄️', tint: '#E86A4A', flavor: '200-day streak' },
   streakDays365: { emoji: '🗓️', tint: '#C084FC', flavor: 'A full year' },
-  // ---- tier badges (id = reached-<Tier>) ----
-  'reached-Bronze': { emoji: '🥉', tint: '#CD7F32' },
-  'reached-Silver': { emoji: '🥈', tint: '#B8C4D0' },
-  'reached-Gold': { emoji: '🥇', tint: GOLD },
-  'reached-Platinum': { emoji: '🔷', tint: '#67E8F9' },
-  'reached-Diamond': { emoji: '💎', tint: '#818CF8' },
-  'reached-Master': { emoji: '👑', tint: '#C084FC' },
-  'reached-Challenger': { emoji: '🏆', tint: '#F87171' },
   // ---- season records ----
   seasonRank: { emoji: '🏅', tint: GOLD },
   seasonPeak: { emoji: '🏔️', tint: '#93C5FD' },
@@ -56,4 +50,10 @@ export function lookKeyForPublicBadge(b: { id: string; type: string }): string {
   // achievement docs are `${seasonId}-achv-<achievementId>` or `achv-<id>`
   const m = /achv-([A-Za-z0-9-]+)$/.exec(b.id);
   return m ? m[1]! : b.id;
+}
+
+/** The rank a badge is for ('reached-Gold', or a season label like "Season rank: Gold II"). Those show the plate, not an emoji. */
+export function badgeTier(key: string, label: string): Tier | null {
+  const m = /^reached-(\w+)$/.exec(key) ?? (key.startsWith('season') ? /: (\w+)/.exec(label) : null);
+  return m && m[1]! in tierColors ? (m[1] as Tier) : null;
 }

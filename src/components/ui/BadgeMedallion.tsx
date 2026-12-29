@@ -2,8 +2,10 @@ import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
-import { badgeLook } from '../../services/badgeCatalog';
+import RankEmblem from './RankEmblem';
+import { badgeLook, badgeTier } from '../../services/badgeCatalog';
 import { colors, radius, spacing } from '../../theme';
+import { tierColors } from '../../theme/colors';
 
 type Props = {
   /** Catalog key: achievementId, 'seasonRank'/'seasonPeak', or 'reached-<Tier>'. */
@@ -20,11 +22,13 @@ type Props = {
  */
 export default function BadgeMedallion({ lookKey, label, sub }: Props) {
   const look = badgeLook(lookKey);
+  const tier = badgeTier(lookKey, label);
+  const tint = tier ? tierColors[tier].start : look.tint;
   return (
-    <View style={[styles.card, { borderColor: `${look.tint}55` }]}>
-      <View style={[styles.emblem, { backgroundColor: `${look.tint}1F`, borderColor: `${look.tint}66` }]}>
+    <View style={[styles.card, { borderColor: `${tint}55` }]}>
+      {tier ? <RankEmblem tier={tier} size={46} /> : <View style={[styles.emblem, { backgroundColor: `${look.tint}1F`, borderColor: `${look.tint}66` }]}>
         <AppText style={styles.emoji}>{look.emoji}</AppText>
-      </View>
+      </View>}
       <AppText variant="label" color="primary" numberOfLines={2} style={styles.label}>
         {label}
       </AppText>
